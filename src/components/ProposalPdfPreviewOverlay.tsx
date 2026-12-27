@@ -29,7 +29,7 @@ import {
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
 } from '../data/initialProposals';
-import { ReadinessCriteria } from '../types/ciptaKarya';
+import { ReadinessCriteria, SektorCiptaKarya } from '../types/ciptaKarya';
 import {
   createProposalProfilePdfPreview,
   ProposalProfilePdfInput,
@@ -65,6 +65,7 @@ const CORE_READINESS_PREVIEW_META: Array<{
   key: keyof ReadinessCriteria;
   label: string;
   desc: string;
+  airMinumOnly?: boolean;
 }> = [
   {
     key: 'dokumenPerencanaan',
@@ -90,6 +91,12 @@ const CORE_READINESS_PREVIEW_META: Array<{
     key: 'lembagaPengelola',
     label: 'Lembaga Pengelola',
     desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
+  },
+  {
+    key: 'ipsda',
+    label: 'IPSDA',
+    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Air Minum)',
+    airMinumOnly: true,
   },
 ];
 
@@ -1102,11 +1109,18 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
                       <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
                         <h4 className="text-xs font-bold text-white">
-                          5 Indikator Inti Readiness Criteria (RC)
+                          {CORE_READINESS_PREVIEW_META.filter(
+                            (item) =>
+                              !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                          ).length}{' '}
+                          Indikator Inti Readiness Criteria (RC)
                         </h4>
                       </div>
                       <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {CORE_READINESS_PREVIEW_META.map((item) => {
+                        {CORE_READINESS_PREVIEW_META.filter(
+                          (item) =>
+                            !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                        ).map((item) => {
                           const checked = Boolean(proposal.readiness[item.key]);
                           return (
                             <div

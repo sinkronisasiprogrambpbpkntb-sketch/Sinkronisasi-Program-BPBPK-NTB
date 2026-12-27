@@ -235,7 +235,7 @@ export function buildRcInfographicData({
       : fundingScopedProposals.filter((p) => selectedSectors.includes(p.sektor));
 
   const allRanked: RankedProposalItem[] = sectorScopedProposals.map((p) => {
-    const score = getReadinessScore(p.readiness, p.skorRc);
+    const score = getReadinessScore(p.readiness, p.skorRc, p.sektor);
     const tierMeta = getTierMeta(score.percentage);
     const totalPagu = getTotalPaguUsulan(p.pagu);
     const statusDisplay =

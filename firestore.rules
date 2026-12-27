@@ -110,7 +110,7 @@ service cloud.firestore {
           'volumeTarget', 'satuanTarget', 'penerimaManfaatJiwa', 'sumberDana', 'skemaKontrak',
           'pagu2027', 'pagu2028', 'pagu2029', 'pagu2030',
           'skorRc',
-          'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola',
+          'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola', 'rcIpsda',
           'statusVerifikasi', 'prioritasNasional', 'serviceRadiusKm', 'corridorGroup', 'catatanTeknis',
           'templateMetaJson',
           'updatedDateLabel', 'isPublished', 'isLocked', 'authorUid', 'createdAt', 'updatedAt'
@@ -150,6 +150,7 @@ service cloud.firestore {
         && data.rcKesiapanLahan is bool
         && data.rcDokumenLingkungan is bool
         && data.rcLembagaPengelola is bool
+        && (!('rcIpsda' in data) || data.rcIpsda is bool)
         && data.statusVerifikasi is string && data.statusVerifikasi.size() >= 1 && data.statusVerifikasi.size() <= 64
         && data.statusVerifikasi in ['Terverifikasi Lengkap', 'Revisi Dokumen RC', 'Menunggu Konreg']
         && data.prioritasNasional is string && data.prioritasNasional.size() >= 1 && data.prioritasNasional.size() <= 200
@@ -238,7 +239,7 @@ service cloud.firestore {
               'locationQuery', 'hasManualPosition', 'manualLat', 'manualLng', 'manualAddressLabel',
               'volumeTarget', 'satuanTarget', 'penerimaManfaatJiwa', 'sumberDana', 'skemaKontrak',
               'pagu2027', 'pagu2028', 'pagu2029', 'pagu2030', 'skorRc',
-              'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola',
+              'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola', 'rcIpsda',
               'statusVerifikasi', 'prioritasNasional', 'serviceRadiusKm', 'corridorGroup', 'catatanTeknis',
               'templateMetaJson',
               'updatedDateLabel', 'isPublished', 'isLocked', 'updatedAt'
@@ -252,7 +253,7 @@ service cloud.firestore {
               'locationQuery', 'hasManualPosition', 'manualLat', 'manualLng', 'manualAddressLabel',
               'volumeTarget', 'satuanTarget', 'penerimaManfaatJiwa', 'sumberDana', 'skemaKontrak',
               'pagu2027', 'pagu2028', 'pagu2029', 'pagu2030', 'skorRc',
-              'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola',
+              'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan', 'rcDokumenLingkungan', 'rcLembagaPengelola', 'rcIpsda',
               'statusVerifikasi', 'prioritasNasional', 'serviceRadiusKm', 'corridorGroup', 'catatanTeknis',
               'templateMetaJson',
               'updatedDateLabel', 'isPublished', 'updatedAt'
@@ -264,7 +265,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'skorRc',
               'rcDokumenPerencanaan', 'rcDedRab', 'rcKesiapanLahan',
-              'rcDokumenLingkungan', 'rcLembagaPengelola',
+              'rcDokumenLingkungan', 'rcLembagaPengelola', 'rcIpsda',
               'hasManualPosition', 'manualLat', 'manualLng', 'manualAddressLabel',
               'templateMetaJson',
               'statusVerifikasi', 'updatedDateLabel', 'updatedAt'

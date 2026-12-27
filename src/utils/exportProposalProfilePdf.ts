@@ -11,6 +11,7 @@ import {
   RcDocKey,
   RcDocumentEntry,
   ReadinessCriteria,
+  SektorCiptaKarya,
   UsulanProgram,
 } from '../types/ciptaKarya';
 import { PdfSignatoriesConfig, PdfSignatoryParty } from './exportRcInfographicPdf';
@@ -137,6 +138,7 @@ const CORE_READINESS_PDF_META: Array<{
   key: keyof ReadinessCriteria;
   label: string;
   desc: string;
+  airMinumOnly?: boolean;
 }> = [
   {
     key: 'dokumenPerencanaan',
@@ -162,6 +164,12 @@ const CORE_READINESS_PDF_META: Array<{
     key: 'lembagaPengelola',
     label: 'Lembaga Pengelola',
     desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
+  },
+  {
+    key: 'ipsda',
+    label: 'IPSDA',
+    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Air Minum)',
+    airMinumOnly: true,
   },
 ];
 
@@ -1242,20 +1250,24 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
     const rightCardW = contentWidth - leftCardW - gap;
     const rightCardX = marginX + leftCardW + gap;
 
+    const visibleCoreReadiness = CORE_READINESS_PDF_META.filter(
+      (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+    );
+
     drawCardFrame(
       doc,
       marginX,
       cursorY,
       leftCardW,
       bottomCardsH,
-      '5 Indikator Inti Readiness Criteria (RC)'
+      `${visibleCoreReadiness.length} Indikator Inti Readiness Criteria (RC)`
     );
 
     const indCols = 2;
     const indCardGap = 2.5;
     const indBoxW = (leftCardW - 7 - indCardGap) / indCols;
     const indBoxH = 8.0;
-    CORE_READINESS_PDF_META.forEach((item, idx) => {
+    visibleCoreReadiness.forEach((item, idx) => {
       const colIdx = idx % indCols;
       const rowIdx = Math.floor(idx / indCols);
       const ix = marginX + 3.5 + colIdx * (indBoxW + indCardGap);

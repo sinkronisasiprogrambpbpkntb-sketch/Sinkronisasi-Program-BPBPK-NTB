@@ -24,6 +24,32 @@ export enum WorkspaceView {
   MATRIX = 'matrix',
   RC_INFOGRAPHIC = 'rc_infographic',
   BUDGET = 'budget',
+  DISCUSSION = 'discussion',
+}
+
+export type DiscussionForumType =
+  | 'Desk Konreg'
+  | 'Pembahasan Wilayah'
+  | 'Rapat Koordinasi'
+  | 'Verifikasi Lapangan'
+  | 'Rapat Teknis Balai'
+  | 'Lainnya';
+
+export type DiscussionFollowUpStatus = 'Terbuka' | 'Proses' | 'Selesai';
+
+export interface ProposalDiscussionEntry {
+  id: string;
+  tanggal: string; // YYYY-MM-DD
+  forum: DiscussionForumType;
+  topik: string;
+  pimpinanPeserta?: string;
+  ringkasanHasil: string;
+  tindakLanjut?: string;
+  pic?: string;
+  targetSelesai?: string; // YYYY-MM-DD
+  statusTindakLanjut: DiscussionFollowUpStatus;
+  tautanNotulen?: string;
+  createdAt?: string;
 }
 
 export interface ReadinessCriteria {
@@ -32,6 +58,7 @@ export interface ReadinessCriteria {
   kesiapanLahan: boolean; // Clean & Clear Land Certificate
   dokumenLingkungan: boolean; // AMDAL / UKL-UPL
   lembagaPengelola: boolean; // Komitmen Pemda / UPTD / BUMD
+  ipsda?: boolean; // Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Sektor Air Minum)
 }
 
 export type RcDocKey =
@@ -83,6 +110,7 @@ export interface ProposalTemplateDetails {
   statusManual?: string;
   linkDataRc?: string;
   jumlahPembahasanBpbpk?: number;
+  riwayatPembahasan?: ProposalDiscussionEntry[];
   rcDetails?: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;
   customRcItems?: CustomRcDocumentEntry[];
 }

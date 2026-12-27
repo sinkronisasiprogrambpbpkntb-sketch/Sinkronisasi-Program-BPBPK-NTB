@@ -48,6 +48,7 @@ const VIEW_OPTIONS: Array<{ id: WorkspaceView; label: string }> = [
   { id: WorkspaceView.SPATIAL, label: 'Fitur Spasial GIS' },
   { id: WorkspaceView.RC_INFOGRAPHIC, label: 'Infografis Skor RC' },
   { id: WorkspaceView.BUDGET, label: 'Proyeksi 2027–2030' },
+  { id: WorkspaceView.DISCUSSION, label: 'Pembahasan' },
 ];
 
 const SEKTOR_QUERY_CODES: Record<SektorCiptaKarya, string> = {

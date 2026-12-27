@@ -24,7 +24,7 @@ interface AnalyticsViewProps {
 type RcTierFilter = 'ALL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
 function getProposalTier(p: UsulanProgram): 'HIGH' | 'MEDIUM' | 'LOW' {
-  const pct = getReadinessScore(p.readiness, p.skorRc).percentage;
+  const pct = getReadinessScore(p.readiness, p.skorRc, p.sektor).percentage;
   if (pct >= 80) return 'HIGH';
   if (pct >= 50) return 'MEDIUM';
   return 'LOW';
@@ -246,7 +246,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       }
       map[p.kabupatenKota].pagu += getTotalPaguUsulan(p.pagu);
       map[p.kabupatenKota].count += 1;
-      map[p.kabupatenKota].avgRc += getReadinessScore(p.readiness, p.skorRc).percentage;
+      map[p.kabupatenKota].avgRc += getReadinessScore(p.readiness, p.skorRc, p.sektor).percentage;
     }
 
     return Object.values(map)

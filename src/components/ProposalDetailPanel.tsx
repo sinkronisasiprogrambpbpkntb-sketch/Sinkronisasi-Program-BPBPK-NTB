@@ -26,6 +26,7 @@ import {
   CustomRcDocumentEntry,
   ReadinessCriteria,
   ResolvedPlaceInfo,
+  SektorCiptaKarya,
   UsulanProgram,
 } from '../types/ciptaKarya';
 
@@ -46,7 +47,12 @@ interface ProposalDetailPanelProps {
   onOpenTemplateDemo?: () => void;
 }
 
-const RC_ITEMS: Array<{ key: keyof ReadinessCriteria; label: string; desc: string }> = [
+const RC_ITEMS: Array<{
+  key: keyof ReadinessCriteria;
+  label: string;
+  desc: string;
+  airMinumOnly?: boolean;
+}> = [
   {
     key: 'dokumenPerencanaan',
     label: 'Dokumen Rencana Induk',
@@ -72,6 +78,12 @@ const RC_ITEMS: Array<{ key: keyof ReadinessCriteria; label: string; desc: strin
     label: 'Lembaga Pengelola & O&P',
     desc: 'Komitmen Pemda / BUMD / UPTD pasca-konstruksi',
   },
+  {
+    key: 'ipsda',
+    label: 'IPSDA',
+    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Sektor Air Minum)',
+    airMinumOnly: true,
+  },
 ];
 
 export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
@@ -91,7 +103,7 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
   onOpenTemplateDemo,
 }) => {
   const currentRcPercentage = proposal
-    ? getReadinessScore(proposal.readiness, proposal.skorRc).percentage
+    ? getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage
     : 0;
   const [rcDraft, setRcDraft] = useState<string>(String(currentRcPercentage));
   const [rcDirty, setRcDirty] = useState<boolean>(false);
@@ -173,7 +185,10 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
   }
 
   const totalPagu = getTotalPaguUsulan(proposal.pagu);
-  const rcScore = getReadinessScore(proposal.readiness, proposal.skorRc);
+  const rcScore = getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor);
+  const visibleRcItems = RC_ITEMS.filter(
+    (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+  );
   const position = proposal.manualPosition ?? resolvedInfo?.position;
   const addressText = proposal.manualAddressLabel ?? resolvedInfo?.formattedAddress;
 
@@ -492,8 +507,8 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
         )}
 
         <div className="space-y-1.5">
-          {RC_ITEMS.map((item) => {
-            const checked = proposal.readiness[item.key];
+          {visibleRcItems.map((item) => {
+            const checked = Boolean(proposal.readiness[item.key]);
             if (!canEdit || proposal.isLocked) {
               return (
                 <div

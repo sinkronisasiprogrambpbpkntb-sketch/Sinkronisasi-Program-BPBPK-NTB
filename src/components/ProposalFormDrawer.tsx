@@ -234,7 +234,13 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLinkDataRc(tpl.linkDataRc);
       setJumlahPembahasanBpbpk(String(tpl.jumlahPembahasanBpbpk ?? 0));
       setSkorRcInput(
-        String(getReadinessScore(editingProposal.readiness, editingProposal.skorRc).percentage)
+        String(
+          getReadinessScore(
+            editingProposal.readiness,
+            editingProposal.skorRc,
+            editingProposal.sektor
+          ).percentage
+        )
       );
       setReadiness(editingProposal.readiness);
       setRcTable(tpl.rcDetails);

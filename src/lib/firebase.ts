@@ -384,6 +384,7 @@ export interface FirestoreProposalMutableFields {
   rcKesiapanLahan: boolean;
   rcDokumenLingkungan: boolean;
   rcLembagaPengelola: boolean;
+  rcIpsda?: boolean;
   statusVerifikasi: StatusVerifikasi;
   prioritasNasional: string;
   serviceRadiusKm: number;
@@ -450,7 +451,7 @@ export function buildMutableProposalPayload(proposal: UsulanProgram): FirestoreP
     pagu2029: clampNumber(proposal.pagu.y2029, 0, 1_000_000),
     pagu2030: clampNumber(proposal.pagu.y2030, 0, 1_000_000),
     skorRc: clampNumber(
-      getReadinessScore(proposal.readiness, proposal.skorRc).percentage,
+      getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage,
       0,
       100
     ),
@@ -459,6 +460,9 @@ export function buildMutableProposalPayload(proposal: UsulanProgram): FirestoreP
     rcKesiapanLahan: Boolean(proposal.readiness.kesiapanLahan),
     rcDokumenLingkungan: Boolean(proposal.readiness.dokumenLingkungan),
     rcLembagaPengelola: Boolean(proposal.readiness.lembagaPengelola),
+    ...(proposal.readiness.ipsda !== undefined || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+      ? { rcIpsda: Boolean(proposal.readiness.ipsda) }
+      : {}),
     statusVerifikasi: Object.values(StatusVerifikasi).includes(proposal.statusVerifikasi)
       ? proposal.statusVerifikasi
       : StatusVerifikasi.MENUNGGU_KONREG,
@@ -562,6 +566,7 @@ export function fromFirestoreProposalDoc(docId: string, data: DocumentData): Usu
       kesiapanLahan: Boolean(data.rcKesiapanLahan),
       dokumenLingkungan: Boolean(data.rcDokumenLingkungan),
       lembagaPengelola: Boolean(data.rcLembagaPengelola),
+      ...(typeof data.rcIpsda === 'boolean' ? { ipsda: data.rcIpsda } : {}),
     },
     statusVerifikasi:
       (data.statusVerifikasi as StatusVerifikasi) ?? StatusVerifikasi.MENUNGGU_KONREG,
@@ -841,6 +846,7 @@ export async function updateProposalReadinessInFirestore(
           rcKesiapanLahan: Boolean(readiness.kesiapanLahan),
           rcDokumenLingkungan: Boolean(readiness.dokumenLingkungan),
           rcLembagaPengelola: Boolean(readiness.lembagaPengelola),
+          ...(typeof readiness.ipsda === 'boolean' ? { rcIpsda: readiness.ipsda } : {}),
           statusVerifikasi,
           updatedDateLabel: sanitizeDateLabel(),
           updatedAt: serverTimestamp(),

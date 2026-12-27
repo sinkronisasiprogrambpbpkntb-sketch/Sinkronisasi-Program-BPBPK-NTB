@@ -11,6 +11,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  MessageSquareText,
   Plus,
   Save,
   Share2,
@@ -24,6 +25,7 @@ import {
 import { AccessPortalView } from './components/AccessPortalView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
+import { DiscussionView } from './components/DiscussionView';
 import { GoogleDriveBackupModal } from './components/GoogleDriveBackupModal';
 import { ProposalDetailPanel } from './components/ProposalDetailPanel';
 import { ProposalFormDrawer } from './components/ProposalFormDrawer';
@@ -220,6 +222,7 @@ function readInitialShareParams(): InitialShareParams {
     if (viewRaw === WorkspaceView.SPATIAL) initialView = WorkspaceView.SPATIAL;
     else if (viewRaw === WorkspaceView.RC_INFOGRAPHIC) initialView = WorkspaceView.RC_INFOGRAPHIC;
     else if (viewRaw === WorkspaceView.BUDGET) initialView = WorkspaceView.BUDGET;
+    else if (viewRaw === WorkspaceView.DISCUSSION) initialView = WorkspaceView.DISCUSSION;
 
     const initialRcInfographicOpenPdf =
       initialProposalProfileKey === null &&
@@ -344,6 +347,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   [WorkspaceView.MATRIX]: 'Matriks Usulan & Kesiapan RC',
   [WorkspaceView.RC_INFOGRAPHIC]: 'Infografis Skor RC (Tertinggi – Terendah)',
   [WorkspaceView.BUDGET]: 'Proyeksi Anggaran 2027–2030',
+  [WorkspaceView.DISCUSSION]: 'Pembahasan & Tindak Lanjut',
 };
 
 function DashboardWorkspace() {
@@ -633,7 +637,8 @@ function DashboardWorkspace() {
     const details = resolveProposalTemplateDetails(standaloneTargetProposal);
     const rcScore = getReadinessScore(
       standaloneTargetProposal.readiness,
-      standaloneTargetProposal.skorRc
+      standaloneTargetProposal.skorRc,
+      standaloneTargetProposal.sektor
     );
     const pos =
       standaloneTargetProposal.manualPosition ??
@@ -887,7 +892,7 @@ function DashboardWorkspace() {
         [key]: nextValue,
       };
 
-      const readinessToRcDocKey: Record<keyof ReadinessCriteria, RcDocKey> = {
+      const readinessToRcDocKey: Partial<Record<keyof ReadinessCriteria, RcDocKey>> = {
         dokumenPerencanaan: 'rencanaInduk',
         dedRab: 'fsDedRab',
         kesiapanLahan: 'sertifikatLahan',
@@ -895,25 +900,35 @@ function DashboardWorkspace() {
         lembagaPengelola: 'suratMinatKepalaDaerah',
       };
       const docKey = readinessToRcDocKey[key];
-      const resolvedDetails = resolveProposalTemplateDetails(target);
-      const currentEntry = resolvedDetails.rcDetails[docKey] ?? { status: '', keterangan: '' };
-      const nextEntry = nextValue
-        ? { ...currentEntry, ada: true, kurang: false, sesuai: true, status: 'Ada, Sesuai' }
-        : { ...currentEntry, ada: false, kurang: true, sesuai: false, status: 'Kurang' };
-
-      const updatedProposal: UsulanProgram = {
-        ...target,
-        readiness: nextReadiness,
-        templateDetails: {
-          ...target.templateDetails,
-          ...resolvedDetails,
-          rcDetails: {
-            ...resolvedDetails.rcDetails,
-            [docKey]: nextEntry,
-          },
-        },
-        updatedAt: new Date().toISOString().slice(0, 10),
-      };
+      const updatedProposal: UsulanProgram = docKey
+        ? (() => {
+            const resolvedDetails = resolveProposalTemplateDetails(target);
+            const currentEntry = resolvedDetails.rcDetails[docKey] ?? {
+              status: '',
+              keterangan: '',
+            };
+            const nextEntry = nextValue
+              ? { ...currentEntry, ada: true, kurang: false, sesuai: true, status: 'Ada, Sesuai' }
+              : { ...currentEntry, ada: false, kurang: true, sesuai: false, status: 'Kurang' };
+            return {
+              ...target,
+              readiness: nextReadiness,
+              templateDetails: {
+                ...target.templateDetails,
+                ...resolvedDetails,
+                rcDetails: {
+                  ...resolvedDetails.rcDetails,
+                  [docKey]: nextEntry,
+                },
+              },
+              updatedAt: new Date().toISOString().slice(0, 10),
+            };
+          })()
+        : {
+            ...target,
+            readiness: nextReadiness,
+            updatedAt: new Date().toISOString().slice(0, 10),
+          };
 
       setProposals((prev) =>
         prev.map((p) => (p.id === id ? updatedProposal : p))
@@ -1504,6 +1519,7 @@ function DashboardWorkspace() {
     { id: WorkspaceView.SPATIAL, label: 'Fitur Spasial GIS', icon: MapIcon },
     { id: WorkspaceView.RC_INFOGRAPHIC, label: 'Infografis Skor RC', icon: BarChart2 },
     { id: WorkspaceView.BUDGET, label: 'Proyeksi 2027–2030', icon: BarChart3 },
+    { id: WorkspaceView.DISCUSSION, label: 'Pembahasan', icon: MessageSquareText },
   ];
 
   // Render PIN Sign-In Portal when mode is 'portal'
@@ -2453,6 +2469,23 @@ function DashboardWorkspace() {
               totalBeforeFundingCount={proposalsBeforeFundingFilter.length}
               selectedFundingSources={effectiveSelectedFundingSources}
               onChangeFundingSources={setSelectedFundingSources}
+            />
+          )}
+
+          {/* VIEW 3: PEMBAHASAN & TINDAK LANJUT */}
+          {activeView === WorkspaceView.DISCUSSION && (
+            <DiscussionView
+              proposals={filteredProposals}
+              canEdit={canEdit}
+              canManageProposal={canManageProposal}
+              onSaveProposal={(updated) => handleSaveSingleFromPanel(updated)}
+              onPreviewProposal={(id) => {
+                setSelectedProposalId(id);
+                setShowTemplateDemo(false);
+                setPreviewProposalId(id);
+              }}
+              onFocusOnMap={handleFocusOnMap}
+              onNotice={showNotice}
             />
           )}
         </main>

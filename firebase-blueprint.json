@@ -139,6 +139,10 @@
           "type": "boolean",
           "description": "Readiness criteria: operating institution readiness."
         },
+        "rcIpsda": {
+          "type": "boolean",
+          "description": "Readiness criteria (Air Minum/SPAM only): Izin Pengambilan dan Pemanfaatan Sumber Daya Air (IPSDA)."
+        },
         "statusVerifikasi": {
           "type": "string",
           "description": "Verification status of Readiness Criteria.",

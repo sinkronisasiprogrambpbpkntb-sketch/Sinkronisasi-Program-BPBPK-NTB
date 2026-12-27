@@ -1,6 +1,9 @@
 import {
   CustomRcDocumentEntry,
+  DiscussionFollowUpStatus,
+  DiscussionForumType,
   LegacyRcDocKey,
+  ProposalDiscussionEntry,
   ProposalTemplateDetails,
   RcDocKey,
   RcDocumentEntry,
@@ -1566,6 +1569,68 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
       typeof d.jumlahPembahasanBpbpk === 'number' && Number.isFinite(d.jumlahPembahasanBpbpk)
         ? Math.max(0, Math.round(d.jumlahPembahasanBpbpk))
         : 0,
+    riwayatPembahasan: Array.isArray(d.riwayatPembahasan)
+      ? d.riwayatPembahasan
+          .filter(
+            (item): item is ProposalDiscussionEntry =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  typeof item.topik === 'string' &&
+                  typeof item.ringkasanHasil === 'string'
+              )
+          )
+          .map((item, idx) => {
+            const validForums: DiscussionForumType[] = [
+              'Desk Konreg',
+              'Pembahasan Wilayah',
+              'Rapat Koordinasi',
+              'Verifikasi Lapangan',
+              'Rapat Teknis Balai',
+              'Lainnya',
+            ];
+            const validStatuses: DiscussionFollowUpStatus[] = ['Terbuka', 'Proses', 'Selesai'];
+            const forum: DiscussionForumType = validForums.includes(item.forum)
+              ? item.forum
+              : 'Rapat Teknis Balai';
+            const statusTindakLanjut: DiscussionFollowUpStatus = validStatuses.includes(
+              item.statusTindakLanjut
+            )
+              ? item.statusTindakLanjut
+              : 'Terbuka';
+            return {
+              id:
+                typeof item.id === 'string' && item.id.trim()
+                  ? item.id.trim()
+                  : `pembahasan-${idx + 1}`,
+              tanggal:
+                typeof item.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.tanggal)
+                  ? item.tanggal
+                  : new Date().toISOString().slice(0, 10),
+              forum,
+              topik: item.topik.trim(),
+              pimpinanPeserta:
+                typeof item.pimpinanPeserta === 'string' ? item.pimpinanPeserta.trim() : '',
+              ringkasanHasil: item.ringkasanHasil.trim(),
+              tindakLanjut:
+                typeof item.tindakLanjut === 'string' ? item.tindakLanjut.trim() : '',
+              pic: typeof item.pic === 'string' ? item.pic.trim() : '',
+              targetSelesai:
+                typeof item.targetSelesai === 'string' &&
+                /^\d{4}-\d{2}-\d{2}$/.test(item.targetSelesai)
+                  ? item.targetSelesai
+                  : '',
+              statusTindakLanjut,
+              tautanNotulen:
+                typeof item.tautanNotulen === 'string' ? item.tautanNotulen.trim() : '',
+              createdAt:
+                typeof item.createdAt === 'string' && item.createdAt.trim()
+                  ? item.createdAt.trim()
+                  : undefined,
+            };
+          })
+          .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+      : [],
     rcDetails,
     customRcItems: Array.isArray(d.customRcItems)
       ? d.customRcItems
@@ -1678,6 +1743,7 @@ export function deriveReadinessFromRcTable(
     lembagaPengelola: rcDetails.suratMinatKepalaDaerah
       ? isEntryReady(rcDetails.suratMinatKepalaDaerah)
       : fallback.lembagaPengelola,
+    ...(fallback.ipsda !== undefined ? { ipsda: Boolean(fallback.ipsda) } : {}),
   };
 }
 
@@ -1702,24 +1768,28 @@ export function isActiveInYear(
 
 export function getReadinessScore(
   rc: ReadinessCriteria,
-  manualSkorRc?: number
+  manualSkorRc?: number,
+  sektor?: SektorCiptaKarya
 ): { completed: number; total: number; percentage: number } {
+  const isAirMinum = sektor === SektorCiptaKarya.AIR_MINUM;
   const values = [
     rc.dokumenPerencanaan,
     rc.dedRab,
     rc.kesiapanLahan,
     rc.dokumenLingkungan,
     rc.lembagaPengelola,
+    ...(isAirMinum ? [Boolean(rc.ipsda)] : []),
   ];
+  const total = values.length;
   const completed = values.filter(Boolean).length;
-  const fallbackPercentage = Math.round((completed / 5) * 100);
+  const fallbackPercentage = Math.round((completed / total) * 100);
   const percentage =
     typeof manualSkorRc === 'number' && Number.isFinite(manualSkorRc)
       ? Math.min(100, Math.max(0, Number(manualSkorRc.toFixed(1))))
       : fallbackPercentage;
   return {
     completed,
-    total: 5,
+    total,
     percentage,
   };
 }
@@ -1874,7 +1944,7 @@ export function exportProposalsAsGeoJson(
           pagu2029_Miliar: p.pagu.y2029,
           pagu2030_Miliar: p.pagu.y2030,
           totalPagu_Miliar: getTotalPaguUsulan(p.pagu),
-          readinessPersen: getReadinessScore(p.readiness, p.skorRc).percentage,
+          readinessPersen: getReadinessScore(p.readiness, p.skorRc, p.sektor).percentage,
           statusVerifikasi: p.statusVerifikasi,
           serviceRadiusKm: p.serviceRadiusKm,
         },
@@ -1956,7 +2026,7 @@ export function exportProposalsAsCsv(
       p.pagu.y2029,
       p.pagu.y2030,
       getTotalPaguUsulan(p.pagu),
-      getReadinessScore(p.readiness, p.skorRc).percentage,
+      getReadinessScore(p.readiness, p.skorRc, p.sektor).percentage,
       p.templateDetails?.statusManual ?? '',
       p.templateDetails?.jumlahPembahasanBpbpk ?? 0,
       p.templateDetails?.linkDataRc ?? '',

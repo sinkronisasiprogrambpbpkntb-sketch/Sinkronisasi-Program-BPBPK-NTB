@@ -329,6 +329,7 @@ const CORE_READINESS_META: Array<{
   key: keyof ReadinessCriteria;
   label: string;
   desc: string;
+  airMinumOnly?: boolean;
 }> = [
   {
     key: 'dokumenPerencanaan',
@@ -354,6 +355,12 @@ const CORE_READINESS_META: Array<{
     key: 'lembagaPengelola',
     label: 'Lembaga Pengelola',
     desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
+  },
+  {
+    key: 'ipsda',
+    label: 'IPSDA',
+    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Air Minum)',
+    airMinumOnly: true,
   },
 ];
 
@@ -498,7 +505,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
   }, [signatories]);
 
   const currentRcVal = proposal
-    ? getReadinessScore(proposal.readiness, proposal.skorRc).percentage
+    ? getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage
     : 0;
 
   useEffect(() => {
@@ -512,7 +519,9 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       return;
     }
     const resolved = resolveProposalTemplateDetails(proposal);
-    setRcDraft(String(getReadinessScore(proposal.readiness, proposal.skorRc).percentage));
+    setRcDraft(
+      String(getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage)
+    );
     setRcTableDraft(resolved.rcDetails);
     setCustomRcDraft(resolved.customRcItems);
     setStatusManualDraft(resolved.statusManual);
@@ -2637,11 +2646,18 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                   <div className="lg:col-span-7 border border-[#C7D3E8] rounded-xl p-3.5 bg-[#F8FAFE]">
                     <div className="text-xs font-bold text-[#061459] mb-2">
-                      5 Indikator Inti Readiness Criteria (RC)
+                      {CORE_READINESS_META.filter(
+                        (item) =>
+                          !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                      ).length}{' '}
+                      Indikator Inti Readiness Criteria (RC)
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {CORE_READINESS_META.map((item) => {
-                        const checked = proposal.readiness[item.key];
+                      {CORE_READINESS_META.filter(
+                        (item) =>
+                          !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                      ).map((item) => {
+                        const checked = Boolean(proposal.readiness[item.key]);
                         const content = (
                           <div className="flex items-start gap-2 text-left">
                             {checked ? (

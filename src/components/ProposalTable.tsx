@@ -657,8 +657,8 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
       if (sortKey === 'pagu') cmp = getTotalPaguUsulan(a.pagu) - getTotalPaguUsulan(b.pagu);
       if (sortKey === 'rc') {
         cmp =
-          getReadinessScore(a.readiness, a.skorRc).percentage -
-          getReadinessScore(b.readiness, b.skorRc).percentage;
+          getReadinessScore(a.readiness, a.skorRc, a.sektor).percentage -
+          getReadinessScore(b.readiness, b.skorRc, b.sektor).percentage;
       }
       return sortAsc ? cmp : -cmp;
     });
@@ -1052,7 +1052,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
             <tbody className="divide-y divide-[#E5ECF7] text-xs">
               {filteredAndSorted.map((p, idx) => {
                 const total = getTotalPaguUsulan(p.pagu);
-                const rc = getReadinessScore(p.readiness, p.skorRc);
+                const rc = getReadinessScore(p.readiness, p.skorRc, p.sektor);
                 const pos = p.manualPosition ?? resolvedPlaces[p.locationQuery]?.position;
                 const isSelected = p.id === selectedProposalId;
                 const isChecked = checkedIds.has(p.id);
