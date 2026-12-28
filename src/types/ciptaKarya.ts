@@ -58,7 +58,7 @@ export interface ReadinessCriteria {
   kesiapanLahan: boolean; // Clean & Clear Land Certificate
   dokumenLingkungan: boolean; // AMDAL / UKL-UPL
   lembagaPengelola: boolean; // Komitmen Pemda / UPTD / BUMD
-  ipsda?: boolean; // Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Sektor Air Minum)
+  ipsda?: boolean; // Izin Pemanfaatan Air Baku (IPSDA) (khusus Sektor Air Minum)
 }
 
 export type RcDocKey =

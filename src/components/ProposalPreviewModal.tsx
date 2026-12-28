@@ -358,8 +358,8 @@ const CORE_READINESS_META: Array<{
   },
   {
     key: 'ipsda',
-    label: 'IPSDA',
-    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Air Minum)',
+    label: 'Izin Pemanfaatan Air Baku (IPSDA)',
+    desc: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Air Minum)',
     airMinumOnly: true,
   },
 ];

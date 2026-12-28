@@ -80,8 +80,8 @@ const RC_ITEMS: Array<{
   },
   {
     key: 'ipsda',
-    label: 'IPSDA',
-    desc: 'Izin Pengambilan & Pemanfaatan Sumber Daya Air (khusus Sektor Air Minum)',
+    label: 'Izin Pemanfaatan Air Baku (IPSDA)',
+    desc: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Sektor Air Minum)',
     airMinumOnly: true,
   },
 ];

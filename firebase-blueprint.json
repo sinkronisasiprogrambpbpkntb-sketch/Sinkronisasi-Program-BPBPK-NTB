@@ -141,7 +141,7 @@
         },
         "rcIpsda": {
           "type": "boolean",
-          "description": "Readiness criteria (Air Minum/SPAM only): Izin Pengambilan dan Pemanfaatan Sumber Daya Air (IPSDA)."
+          "description": "Readiness criteria (Air Minum/SPAM only): Izin Pemanfaatan Air Baku (IPSDA)."
         },
         "statusVerifikasi": {
           "type": "string",
