@@ -21,6 +21,23 @@ import {
   PuBatikPdfAssets,
 } from './puLogoAsset';
 
+function getSafePdfExternalUrl(raw?: string): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  const candidate = /^(www\.|drive\.google\.com)/i.test(trimmed)
+    ? `https://${trimmed}`
+    : trimmed;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ProposalProfilePdfInput {
   proposal: UsulanProgram;
   details: ProposalTemplateDetails;
@@ -985,8 +1002,9 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
         value: `Ada ${summaryCounts.ada}/${totalDocsCount} | Sesuai ${summaryCounts.sesuai}/${totalDocsCount} | Kurang ${summaryCounts.kurang}/${totalDocsCount}`,
       },
       {
-        label: 'Tautan Berkas / Data RC',
+        label: 'Tautan Berkas / Data RC (Google Drive)',
         value: details.linkDataRc?.trim() || 'Belum diisi',
+        href: getSafePdfExternalUrl(details.linkDataRc),
       },
     ];
 
@@ -1004,8 +1022,14 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.2);
-      doc.setTextColor(...PU_NAVY);
-      doc.text(truncateLine(doc, m.value, metaCardW - 6), mx + 3, metaY + 9.4);
+      const valText = truncateLine(doc, m.value, metaCardW - 6);
+      if ('href' in m && m.href) {
+        doc.setTextColor(...BLUE_700);
+        doc.textWithLink(valText, mx + 3, metaY + 9.4, { url: m.href });
+      } else {
+        doc.setTextColor(...PU_NAVY);
+        doc.text(valText, mx + 3, metaY + 9.4);
+      }
     });
 
     // Detail Table Column Geometry across 275mm
@@ -1027,31 +1051,39 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       colSesuaiW -
       colStatW; // 91mm
 
+    const primaryDetailHeaderTitle = details.namaKegiatanUtama?.trim()
+      ? `Rincian Lengkap Status Readiness Criteria (RC) - Kegiatan 1: ${details.namaKegiatanUtama.trim()}`
+      : 'Rincian Lengkap Status Readiness Criteria (RC)';
+
     const drawDetailTableHeader = (
       startY: number,
-      headerTitle = 'Rincian Lengkap Status Readiness Criteria (RC)',
-      headerBadge = `${totalDocsCount} Dokumen | Skor RC: ${rcPercentage}%`
+      headerTitle = primaryDetailHeaderTitle,
+      headerBadge = `${totalDocsCount} Dokumen | Skor RC: ${rcPercentage}%`,
+      omitBanner = false
     ): number => {
-      // Top dark navy banner
-      doc.setFillColor(...PU_NAVY);
-      doc.setDrawColor(...PU_BORDER);
-      doc.rect(dTblX, startY, contentWidth, 7.2, 'FD');
-      doc.setFillColor(...PU_GOLD);
-      doc.rect(dTblX, startY + 6.7, contentWidth, 0.5, 'F');
-      doc.setFillColor(...PU_GOLD);
-      doc.circle(dTblX + 3.5, startY + 3.5, 0.95, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.0);
-      doc.setTextColor(...WHITE);
-      doc.text(truncateLine(doc, headerTitle, contentWidth - 75), dTblX + 6.2, startY + 4.6);
-      doc.setFontSize(7.4);
-      doc.setTextColor(...PU_GOLD_LIGHT);
-      doc.text(sanitizePdfText(headerBadge), dTblX + contentWidth - 3, startY + 4.6, {
-        align: 'right',
-      });
+      let chY = startY;
+      if (!omitBanner) {
+        // Top dark navy banner
+        doc.setFillColor(...PU_NAVY);
+        doc.setDrawColor(...PU_BORDER);
+        doc.rect(dTblX, startY, contentWidth, 7.2, 'FD');
+        doc.setFillColor(...PU_GOLD);
+        doc.rect(dTblX, startY + 6.7, contentWidth, 0.5, 'F');
+        doc.setFillColor(...PU_GOLD);
+        doc.circle(dTblX + 3.5, startY + 3.5, 0.95, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.0);
+        doc.setTextColor(...WHITE);
+        doc.text(truncateLine(doc, headerTitle, contentWidth - 75), dTblX + 6.2, startY + 4.6);
+        doc.setFontSize(7.4);
+        doc.setTextColor(...PU_GOLD_LIGHT);
+        doc.text(sanitizePdfText(headerBadge), dTblX + contentWidth - 3, startY + 4.6, {
+          align: 'right',
+        });
+        chY = startY + 7.2;
+      }
 
       // Column headers
-      const chY = startY + 7.2;
       const chH = 7.4;
       doc.setFillColor(...PU_TINT);
       doc.setDrawColor(...PU_BORDER);
@@ -1258,13 +1290,88 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
         })),
       ];
 
-      if (cursorY + 3.5 + 24 > tableMaxY) {
+      if (cursorY + 3.5 + 42 > tableMaxY) {
         drawDetailPageHeader(true);
         cursorY = 22.2;
       } else {
         cursorY += 3.5;
       }
-      cursorY = drawDetailTableHeader(cursorY, secTitle, secBadge);
+
+      // Draw compact 4-column Rekapitulasi RC & Google Drive link bar above Kegiatan 2+ table
+      const secAda = sectionRows.filter((r) => r.flags.ada).length;
+      const secSesuai = sectionRows.filter((r) => r.flags.sesuai).length;
+      const secKurang = sectionRows.filter((r) => r.flags.kurang).length;
+      const secTotal = sectionRows.length;
+      const secRawLink = sec.linkDataRc?.trim() ?? '';
+      const secSafeHref = getSafePdfExternalUrl(secRawLink);
+
+      const secMetaH = 10.6;
+      const secMetaGap = 2.0;
+      const secMetaCardW = (contentWidth - secMetaGap * 3) / 4;
+      const secMetaItems = [
+        {
+          label: 'Status Verifikasi / Matriks',
+          value: sec.statusManual?.trim() || proposal.statusVerifikasi,
+        },
+        {
+          label: 'Pembahasan dengan BPBPK NTB',
+          value: `${sec.jumlahPembahasanBpbpk ?? 0} Kali Pembahasan`,
+        },
+        {
+          label: 'Kelengkapan Dokumen RC',
+          value: `Ada ${secAda}/${secTotal} | Sesuai ${secSesuai}/${secTotal} | Kurang ${secKurang}/${secTotal}`,
+        },
+        {
+          label: 'Tautan Berkas / Data RC (Google Drive)',
+          value: secRawLink || 'Belum diisi',
+          href: secSafeHref,
+        },
+      ];
+
+      // Section banner above summary strip
+      doc.setFillColor(...PU_NAVY);
+      doc.setDrawColor(...PU_BORDER);
+      doc.rect(dTblX, cursorY, contentWidth, 6.8, 'FD');
+      doc.setFillColor(...PU_GOLD);
+      doc.rect(dTblX, cursorY + 6.3, contentWidth, 0.5, 'F');
+      doc.circle(dTblX + 3.5, cursorY + 3.3, 0.9, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...WHITE);
+      doc.text(truncateLine(doc, secTitle, contentWidth - 75), dTblX + 6.2, cursorY + 4.4);
+      doc.setFontSize(7.2);
+      doc.setTextColor(...PU_GOLD_LIGHT);
+      doc.text(sanitizePdfText(secBadge), dTblX + contentWidth - 3, cursorY + 4.4, {
+        align: 'right',
+      });
+      cursorY += 7.8;
+
+      secMetaItems.forEach((m, idx) => {
+        const mx = dTblX + idx * (secMetaCardW + secMetaGap);
+        doc.setFillColor(248, 250, 254);
+        doc.setDrawColor(...PU_BORDER);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(mx, cursorY, secMetaCardW, secMetaH, 1.2, 1.2, 'FD');
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.9);
+        doc.setTextColor(...SLATE_500);
+        doc.text(sanitizePdfText(m.label), mx + 2.5, cursorY + 3.7);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        const valText = truncateLine(doc, m.value, secMetaCardW - 5);
+        if ('href' in m && m.href) {
+          doc.setTextColor(...BLUE_700);
+          doc.textWithLink(valText, mx + 2.5, cursorY + 7.9, { url: m.href });
+        } else {
+          doc.setTextColor(...PU_NAVY);
+          doc.text(valText, mx + 2.5, cursorY + 7.9);
+        }
+      });
+      cursorY += secMetaH + 1.4;
+
+      cursorY = drawDetailTableHeader(cursorY, secTitle, secBadge, true);
 
       sectionRows.forEach((row) => {
         doc.setFont('helvetica', 'bold');

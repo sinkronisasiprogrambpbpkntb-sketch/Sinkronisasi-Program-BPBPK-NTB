@@ -95,6 +95,9 @@ export interface AdditionalRcSection {
   id: string;
   namaKegiatan: string;
   skorRc?: number;
+  statusManual?: string;
+  jumlahPembahasanBpbpk?: number;
+  linkDataRc?: string;
   rcDetails: Record<RcDocKey, RcDocumentEntry>;
   customRcItems?: CustomRcDocumentEntry[];
 }
@@ -118,6 +121,7 @@ export interface ProposalTemplateDetails {
   lokasiGambarUrl?: string;
   statusManual?: string;
   linkDataRc?: string;
+  namaKegiatanUtama?: string;
   jumlahPembahasanBpbpk?: number;
   riwayatPembahasan?: ProposalDiscussionEntry[];
   rcDetails?: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;

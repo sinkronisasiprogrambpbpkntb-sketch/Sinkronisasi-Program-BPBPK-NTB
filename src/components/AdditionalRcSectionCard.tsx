@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import {
   formatRcChecklistSummary,
   getRcChecklistFlags,
@@ -66,6 +66,34 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
   const [formError, setFormError] = useState<string | null>(null);
 
   const customItems = section.customRcItems ?? [];
+
+  const checklistSummary = useMemo(() => {
+    let ada = 0;
+    let kurang = 0;
+    let sesuai = 0;
+    const total = KEMENPU_RC_ROWS.length + customItems.length;
+    for (const row of KEMENPU_RC_ROWS) {
+      const f = getRcChecklistFlags(section.rcDetails[row.key]);
+      if (f.ada) ada += 1;
+      if (f.kurang) kurang += 1;
+      if (f.sesuai) sesuai += 1;
+    }
+    for (const item of customItems) {
+      const f = getRcChecklistFlags(item);
+      if (f.ada) ada += 1;
+      if (f.kurang) kurang += 1;
+      if (f.sesuai) sesuai += 1;
+    }
+    return { ada, kurang, sesuai, total };
+  }, [section.rcDetails, customItems]);
+
+  const safeLinkHref = useMemo(() => {
+    const raw = (section.linkDataRc ?? '').trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^www\./i.test(raw) || /^drive\.google\.com/i.test(raw)) return `https://${raw}`;
+    return null;
+  }, [section.linkDataRc]);
 
   const handleToggleFlag = (key: RcDocKey, flag: 'ada' | 'kurang' | 'sesuai') => {
     const current = section.rcDetails[key] ?? { status: '', keterangan: '' };
@@ -271,6 +299,124 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Rekapitulasi RC & Link Google Drive (sama seperti Kegiatan 1) */}
+      <div className="p-3.5 sm:p-4 border-b border-[#C7D3E8] bg-white grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
+          <label className="block text-[11px] font-medium text-slate-500">
+            Status Verifikasi / Matriks
+          </label>
+          {canEdit ? (
+            <input
+              type="text"
+              value={section.statusManual ?? ''}
+              onChange={(e) => onChange({ ...section, statusManual: e.target.value })}
+              placeholder="Contoh: Terverifikasi / Revisi RC"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
+            />
+          ) : null}
+          <div
+            className={`mt-0.5 text-xs font-bold text-[#061459] ${
+              canEdit ? 'hidden print:block' : ''
+            }`}
+          >
+            {(section.statusManual ?? '').trim() || '—'}
+          </div>
+        </div>
+
+        <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
+          <label className="block text-[11px] font-medium text-slate-500">
+            Pembahasan dengan BPBPK NTB
+          </label>
+          {canEdit ? (
+            <div className="mt-1 flex items-center bg-white border border-[#C7D3E8] rounded-lg px-2.5 py-1.5 focus-within:ring-1 focus-within:ring-[#061459] print:hidden">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={String(section.jumlahPembahasanBpbpk ?? 0)}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/[^0-9]/g, '');
+                  const val = digits === '' ? 0 : Math.min(999, Math.max(0, Number(digits)));
+                  onChange({ ...section, jumlahPembahasanBpbpk: val });
+                }}
+                placeholder="0"
+                className="w-full font-mono text-xs font-bold tabular-nums text-[#061459] bg-transparent focus:outline-none"
+              />
+              <span className="text-[11px] text-slate-500 ml-1.5 select-none">Kali</span>
+            </div>
+          ) : null}
+          <div
+            className={`mt-0.5 font-mono text-xs font-bold text-[#061459] tabular-nums ${
+              canEdit ? 'hidden print:block' : ''
+            }`}
+          >
+            {section.jumlahPembahasanBpbpk ?? 0} Kali Pembahasan
+          </div>
+        </div>
+
+        <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
+          <div className="text-[11px] font-medium text-slate-500">
+            Kelengkapan Dokumen RC
+          </div>
+          <div className="mt-1.5 text-xs font-bold text-slate-800 font-mono tabular-nums">
+            Ada {checklistSummary.ada}/{checklistSummary.total} · Sesuai{' '}
+            {checklistSummary.sesuai}/{checklistSummary.total} · Kurang{' '}
+            {checklistSummary.kurang}/{checklistSummary.total}
+          </div>
+        </div>
+
+        <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[11px] font-medium text-slate-500">
+              Tautan Berkas / Data RC (Google Drive)
+            </label>
+            {safeLinkHref && (
+              <a
+                href={safeLinkHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-blue-700 hover:underline shrink-0 print:hidden"
+              >
+                <span>Buka</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+          {canEdit ? (
+            <input
+              type="text"
+              value={section.linkDataRc ?? ''}
+              onChange={(e) => onChange({ ...section, linkDataRc: e.target.value })}
+              placeholder="https://drive.google.com/..."
+              className="mt-1 w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
+            />
+          ) : null}
+          <div
+            className={`mt-0.5 text-xs ${
+              canEdit ? 'hidden print:block' : ''
+            }`}
+          >
+            {safeLinkHref ? (
+              <a
+                href={safeLinkHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline max-w-full"
+                title={section.linkDataRc}
+              >
+                <span className="truncate">Buka Link Google Drive / Data RC</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+            ) : (section.linkDataRc ?? '').trim() ? (
+              <span className="font-medium text-slate-700 truncate block">
+                {(section.linkDataRc ?? '').trim()}
+              </span>
+            ) : (
+              <span className="text-slate-400">Belum diisi</span>
+            )}
+          </div>
         </div>
       </div>
 

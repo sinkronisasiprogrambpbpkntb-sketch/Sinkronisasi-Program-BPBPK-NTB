@@ -45,6 +45,23 @@ import {
   copyTextToClipboard,
 } from '../utils/shareProposalLink';
 
+function getSafeExternalUrl(raw?: string): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  const candidate = /^(www\.|drive\.google\.com)/i.test(trimmed)
+    ? `https://${trimmed}`
+    : trimmed;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 interface ProposalPdfPreviewOverlayProps {
   isOpen: boolean;
   initialMode?: PreviewMode;
@@ -946,17 +963,31 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
 
                     <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
                       <div className="text-[11px] font-medium text-slate-500">
-                        Tautan Berkas / Data RC
+                        Tautan Berkas / Data RC (Google Drive)
                       </div>
                       <div className="mt-0.5 text-xs font-medium text-slate-700 truncate">
-                        {details.linkDataRc?.trim() ? (
-                          <span className="inline-flex items-center gap-1 text-blue-700">
-                            <span className="truncate">{details.linkDataRc.trim()}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">Belum diisi</span>
-                        )}
+                        {(() => {
+                          const rawLink = details.linkDataRc?.trim();
+                          const safeHref = getSafeExternalUrl(rawLink);
+                          if (!rawLink) {
+                            return <span className="text-slate-400">Belum diisi</span>;
+                          }
+                          if (safeHref) {
+                            return (
+                              <a
+                                href={safeHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-blue-700 hover:underline max-w-full"
+                                title={rawLink}
+                              >
+                                <span className="truncate">{rawLink}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            );
+                          }
+                          return <span className="truncate text-slate-700">{rawLink}</span>;
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -964,14 +995,17 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                   {/* Tabel Rincian Detail Status RC */}
                   <div className="bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
                     <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <FileCheck2 className="w-4 h-4 text-[#E89611] shrink-0" />
-                        <h4 className="text-xs sm:text-sm font-bold text-white">
+                        <h4 className="text-xs sm:text-sm font-bold text-white truncate">
                           Rincian Lengkap Status <span className="italic">Readiness Criteria</span>{' '}
                           (RC)
+                          {details.namaKegiatanUtama?.trim()
+                            ? ` — Kegiatan 1: ${details.namaKegiatanUtama.trim()}`
+                            : ''}
                         </h4>
                       </div>
-                      <span className="font-mono text-xs font-bold text-amber-200">
+                      <span className="font-mono text-xs font-bold text-amber-200 shrink-0">
                         {detailSummaryCounts.total} Dokumen · Skor RC: {rcPercentage}%
                       </span>
                     </div>
@@ -1097,6 +1131,17 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                   {(details.additionalRcTables ?? []).map((sec, secIdx) => {
                     const secCustom = sec.customRcItems ?? [];
                     const totalSecDocs = KEMENPU_RC_ROWS.length + secCustom.length;
+                    const secFlagsAll = [
+                      ...KEMENPU_RC_ROWS.map((row) =>
+                        getRcChecklistFlags(sec.rcDetails[row.key] ?? { status: '', keterangan: '' })
+                      ),
+                      ...secCustom.map((item) => getRcChecklistFlags(item)),
+                    ];
+                    const secAda = secFlagsAll.filter((f) => f.ada).length;
+                    const secSesuai = secFlagsAll.filter((f) => f.sesuai).length;
+                    const secKurang = secFlagsAll.filter((f) => f.kurang).length;
+                    const secRawLink = sec.linkDataRc?.trim() ?? '';
+                    const secSafeHref = getSafeExternalUrl(secRawLink);
                     return (
                       <div
                         key={`sheet-add-rc-${sec.id}`}
@@ -1111,6 +1156,58 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                             {totalSecDocs} Dokumen
                             {sec.skorRc !== undefined ? ` | Skor RC: ${sec.skorRc}%` : ''}
                           </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 bg-white border-b border-[#C7D3E8]">
+                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
+                            <div className="text-[10px] font-medium text-slate-500">
+                              Status Verifikasi / Matriks
+                            </div>
+                            <div className="mt-0.5 text-[11px] font-bold text-[#061459]">
+                              {sec.statusManual?.trim() || proposal.statusVerifikasi}
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
+                            <div className="text-[10px] font-medium text-slate-500">
+                              Pembahasan dengan BPBPK NTB
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] font-bold text-[#061459] tabular-nums">
+                              {sec.jumlahPembahasanBpbpk ?? 0} Kali Pembahasan
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
+                            <div className="text-[10px] font-medium text-slate-500">
+                              Kelengkapan Dokumen RC
+                            </div>
+                            <div className="mt-0.5 text-[11px] font-bold text-slate-800 font-mono tabular-nums">
+                              Ada {secAda}/{totalSecDocs} · Sesuai {secSesuai}/{totalSecDocs} ·
+                              Kurang {secKurang}/{totalSecDocs}
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
+                            <div className="text-[10px] font-medium text-slate-500">
+                              Tautan Berkas / Data RC (Google Drive)
+                            </div>
+                            <div className="mt-0.5 text-[11px] font-medium text-slate-700 truncate">
+                              {secRawLink ? (
+                                secSafeHref ? (
+                                  <a
+                                    href={secSafeHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-blue-700 hover:underline max-w-full"
+                                    title={secRawLink}
+                                  >
+                                    <span className="truncate">{secRawLink}</span>
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                  </a>
+                                ) : (
+                                  <span className="truncate">{secRawLink}</span>
+                                )
+                              ) : (
+                                <span className="text-slate-400">Belum diisi</span>
+                              )}
+                            </div>
+                          </div>
                         </div>
                         <div className="overflow-x-auto">
                           <table className="w-full border-collapse text-[11px]">

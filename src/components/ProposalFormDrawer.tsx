@@ -426,6 +426,9 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       ...(editingProposal?.templateDetails?.additionalRcTables
         ? { additionalRcTables: editingProposal.templateDetails.additionalRcTables }
         : {}),
+      ...(editingProposal?.templateDetails?.namaKegiatanUtama
+        ? { namaKegiatanUtama: editingProposal.templateDetails.namaKegiatanUtama }
+        : {}),
       provinsi: effectiveProvinsi,
       latarBelakang: latarBelakang.trim(),
       dasarPenugasan: dasarPenugasan.trim(),

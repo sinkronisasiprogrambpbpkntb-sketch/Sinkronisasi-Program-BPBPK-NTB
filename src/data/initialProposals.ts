@@ -1567,6 +1567,7 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
     lokasiGambarUrl: d.lokasiGambarUrl,
     statusManual: d.statusManual?.trim() ?? '',
     linkDataRc: d.linkDataRc?.trim() ?? '',
+    namaKegiatanUtama: d.namaKegiatanUtama?.trim() ?? '',
     jumlahPembahasanBpbpk:
       typeof d.jumlahPembahasanBpbpk === 'number' && Number.isFinite(d.jumlahPembahasanBpbpk)
         ? Math.max(0, Math.round(d.jumlahPembahasanBpbpk))
@@ -1714,6 +1715,13 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
               ...(typeof sec.skorRc === 'number' && Number.isFinite(sec.skorRc)
                 ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(1)))) }
                 : {}),
+              statusManual: typeof sec.statusManual === 'string' ? sec.statusManual.trim() : '',
+              jumlahPembahasanBpbpk:
+                typeof sec.jumlahPembahasanBpbpk === 'number' &&
+                Number.isFinite(sec.jumlahPembahasanBpbpk)
+                  ? Math.min(999, Math.max(0, Math.round(sec.jumlahPembahasanBpbpk)))
+                  : 0,
+              linkDataRc: typeof sec.linkDataRc === 'string' ? sec.linkDataRc.trim() : '',
               rcDetails: secRc,
               customRcItems: cleanCustom,
             };

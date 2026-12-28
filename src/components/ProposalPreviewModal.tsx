@@ -472,6 +472,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
   const [additionalRcDraft, setAdditionalRcDraft] = useState<AdditionalRcSection[]>(() =>
     proposal ? resolveProposalTemplateDetails(proposal).additionalRcTables ?? [] : []
   );
+  const [namaKegiatanUtamaDraft, setNamaKegiatanUtamaDraft] = useState<string>('');
   const [statusManualDraft, setStatusManualDraft] = useState<string>('');
   const [pembahasanDraft, setPembahasanDraft] = useState<string>('0');
   const [linkDataRcDraft, setLinkDataRcDraft] = useState<string>('');
@@ -520,6 +521,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       setShowDetailedRc(false);
       setCustomRcDraft([]);
       setAdditionalRcDraft([]);
+      setNamaKegiatanUtamaDraft('');
       setStatusManualDraft('');
       setPembahasanDraft('0');
       setLinkDataRcDraft('');
@@ -534,6 +536,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setRcTableDraft(resolved.rcDetails);
     setCustomRcDraft(resolved.customRcItems);
     setAdditionalRcDraft(resolved.additionalRcTables ?? []);
+    setNamaKegiatanUtamaDraft(resolved.namaKegiatanUtama ?? '');
     setStatusManualDraft(resolved.statusManual);
     setPembahasanDraft(String(resolved.jumlahPembahasanBpbpk ?? 0));
     setLinkDataRcDraft(resolved.linkDataRc);
@@ -627,6 +630,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const liveDetails = {
       ...resolvedDetails,
       keteranganAnggaran: keteranganAnggaranDraft.trim(),
+      namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
       statusManual: statusManualDraft.trim(),
       jumlahPembahasanBpbpk: liveJumlahPembahasan,
       linkDataRc: linkDataRcDraft.trim(),
@@ -659,6 +663,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     rcTableDraft,
     customRcDraft,
     additionalRcDraft,
+    namaKegiatanUtamaDraft,
     statusManualDraft,
     pembahasanDraft,
     linkDataRcDraft,
@@ -791,6 +796,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       outcomeTambahan: details.outcomeTambahan,
       deskripsiLokasi: details.deskripsiLokasi,
       lokasiGambarUrl: imageDraftUrl,
+      namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
       statusManual: statusManualDraft.trim(),
       linkDataRc: linkDataRcDraft.trim(),
       jumlahPembahasanBpbpk: nextPembahasan,
@@ -1152,7 +1158,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         </div>
       </div>
       <div class="card">
-        <div class="card-title">Status <em>Readiness Criteria</em> (RC) — Skor: ${rcDraft}%</div>
+        <div class="card-title">Status <em>Readiness Criteria</em> (RC)${namaKegiatanUtamaDraft.trim() ? ` — Kegiatan 1: ${namaKegiatanUtamaDraft.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}` : ''} — Skor: ${rcDraft}%</div>
         <div class="card-body">
           <table>
             <thead>
@@ -1219,9 +1225,56 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   </tr>`;
                 }),
               ].join('');
+              const secCustom = sec.customRcItems ?? [];
+              const secFlagsAll = [
+                ...KEMENPU_RC_ROWS.map((r) =>
+                  getRcChecklistFlags(sec.rcDetails[r.key] ?? { status: '', keterangan: '' })
+                ),
+                ...secCustom.map((it) => getRcChecklistFlags(it)),
+              ];
+              const secAda = secFlagsAll.filter((f) => f.ada).length;
+              const secSesuai = secFlagsAll.filter((f) => f.sesuai).length;
+              const secKurang = secFlagsAll.filter((f) => f.kurang).length;
+              const secTotal = secFlagsAll.length;
+              const secStatus = String(sec.statusManual?.trim() || proposal.statusVerifikasi)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+              const secPembahasan = Number.isFinite(sec.jumlahPembahasanBpbpk)
+                ? sec.jumlahPembahasanBpbpk
+                : 0;
+              const secHref = getSafeRcExternalUrl(sec.linkDataRc);
+              const secLinkEsc = String(sec.linkDataRc?.trim() || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+              const secSummaryHtml = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+                <div style="border:1px solid #C7D3E8;border-radius:8px;padding:6px 10px;background:#F8FAFE;">
+                  <div style="font-size:10px;color:#64748b;">Status Verifikasi / Matriks</div>
+                  <div style="font-size:11.5px;font-weight:700;color:#061459;margin-top:2px;">${secStatus}</div>
+                </div>
+                <div style="border:1px solid #C7D3E8;border-radius:8px;padding:6px 10px;background:#F8FAFE;">
+                  <div style="font-size:10px;color:#64748b;">Pembahasan dengan BPBPK NTB</div>
+                  <div style="font-size:11.5px;font-weight:700;color:#061459;margin-top:2px;">${secPembahasan} Kali Pembahasan</div>
+                </div>
+                <div style="border:1px solid #C7D3E8;border-radius:8px;padding:6px 10px;background:#F8FAFE;">
+                  <div style="font-size:10px;color:#64748b;">Kelengkapan Dokumen RC</div>
+                  <div style="font-size:11.5px;font-weight:700;color:#1e293b;margin-top:2px;">Ada ${secAda}/${secTotal} &middot; Sesuai ${secSesuai}/${secTotal} &middot; Kurang ${secKurang}/${secTotal}</div>
+                </div>
+                <div style="border:1px solid #C7D3E8;border-radius:8px;padding:6px 10px;background:#F8FAFE;">
+                  <div style="font-size:10px;color:#64748b;">Tautan Berkas / Data RC (Google Drive)</div>
+                  <div style="font-size:11.5px;font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${
+                    secHref
+                      ? `<a href="${secHref.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;text-decoration:underline;">${secLinkEsc || 'Buka Link Data RC'}</a>`
+                      : `<span style="color:#94a3b8;">Belum diisi</span>`
+                  }</div>
+                </div>
+              </div>`;
               return `<div class="card" style="margin-top:14px;">
                 <div class="card-title">Detail Status RC — Kegiatan ${idx + 2}: ${safeTitle}${sec.skorRc !== undefined ? ` (Skor: ${sec.skorRc}%)` : ''}</div>
                 <div class="card-body">
+                  ${secSummaryHtml}
                   <table>
                     <thead>
                       <tr>
@@ -2196,6 +2249,36 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   </div>
                 )}
 
+                {/* Identitas Kegiatan 1 — selaras dengan Kegiatan 2, 3, ... */}
+                <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFE] border border-[#C7D3E8] rounded-xl px-3.5 py-2.5">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#E89611] text-[#051044] text-[11px] font-bold shrink-0">
+                    Kegiatan 1
+                  </span>
+                  <label
+                    htmlFor="profil-rc-kegiatan-1-input"
+                    className="text-xs font-semibold text-[#061459] shrink-0"
+                  >
+                    Nama Usulan Kegiatan:
+                  </label>
+                  {allowManageCurrent ? (
+                    <input
+                      id="profil-rc-kegiatan-1-input"
+                      type="text"
+                      value={namaKegiatanUtamaDraft}
+                      onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                      placeholder={proposal.namaProgram || 'Nama Usulan Kegiatan 1'}
+                      className="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
+                    />
+                  ) : null}
+                  <span
+                    className={`text-xs font-bold text-[#061459] ${
+                      allowManageCurrent ? 'hidden print:inline' : ''
+                    }`}
+                  >
+                    {namaKegiatanUtamaDraft.trim() || proposal.namaProgram}
+                  </span>
+                </div>
+
                 {/* Ringkasan & Editor Metadata Verifikasi RC */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
@@ -2260,7 +2343,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-[11px] font-medium text-slate-500">
-                        Tautan Berkas / Data RC
+                        Tautan Berkas / Data RC (Google Drive)
                       </label>
                       {safeRcLinkHref && (
                         <a
