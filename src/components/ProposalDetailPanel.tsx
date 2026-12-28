@@ -75,8 +75,8 @@ const RC_ITEMS: Array<{
   },
   {
     key: 'lembagaPengelola',
-    label: 'Lembaga Pengelola & O&P',
-    desc: 'Komitmen Pemda / BUMD / UPTD pasca-konstruksi',
+    label: 'Surat Minat & Surat Komitmen Pemda',
+    desc: 'Komitmen Pemda / UPTD / BUMD / Lembaga Pengelola',
   },
   {
     key: 'ipsda',

@@ -113,6 +113,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [pagu2030, setPagu2030] = useState<string>('0');
   const [biayaFisikMiliar, setBiayaFisikMiliar] = useState<string>('61.75');
   const [biayaSupervisiMiliar, setBiayaSupervisiMiliar] = useState<string>('3.25');
+  const [keteranganAnggaran, setKeteranganAnggaran] = useState<string>('');
 
   // Schedule & Output / Outcome
   const [durasiHari, setDurasiHari] = useState<string>('540');
@@ -211,6 +212,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setPagu2030(String(editingProposal.pagu.y2030));
       setBiayaFisikMiliar(String(tpl.biayaFisikMiliar));
       setBiayaSupervisiMiliar(String(tpl.biayaSupervisiMiliar));
+      setKeteranganAnggaran(tpl.keteranganAnggaran ?? '');
 
       setDurasiHari(String(tpl.durasiHari));
       setDurasiBulan(String(tpl.durasiBulan));
@@ -283,6 +285,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setPagu2030('0');
       setBiayaFisikMiliar('71.25');
       setBiayaSupervisiMiliar('3.75');
+      setKeteranganAnggaran('');
 
       setDurasiHari('540');
       setDurasiBulan('18');
@@ -417,6 +420,12 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     const parsedHari = Math.max(1, Math.round(parseNumberFlexible(durasiHari) || parsedBulan * 30));
 
     const templateDetails: ProposalTemplateDetails = {
+      ...(editingProposal?.templateDetails?.riwayatPembahasan
+        ? { riwayatPembahasan: editingProposal.templateDetails.riwayatPembahasan }
+        : {}),
+      ...(editingProposal?.templateDetails?.additionalRcTables
+        ? { additionalRcTables: editingProposal.templateDetails.additionalRcTables }
+        : {}),
       provinsi: effectiveProvinsi,
       latarBelakang: latarBelakang.trim(),
       dasarPenugasan: dasarPenugasan.trim(),
@@ -424,6 +433,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       lingkupPekerjaan: parsedLingkup,
       biayaFisikMiliar: Number(parsedFisik.toFixed(2)),
       biayaSupervisiMiliar: Number(parsedSupervisi.toFixed(2)),
+      keteranganAnggaran: keteranganAnggaran.trim(),
       durasiHari: parsedHari,
       durasiBulan: parsedBulan,
       waktuMulai: waktuMulai.trim() || '-',
@@ -513,6 +523,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     lingkupText,
     biayaFisikMiliar,
     biayaSupervisiMiliar,
+    keteranganAnggaran,
     durasiBulan,
     durasiHari,
     latarBelakang,
@@ -1197,6 +1208,22 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-600 mb-1">
+                  Keterangan Kebutuhan Anggaran (Opsional — tampil dalam tanda kurung di Profil Usulan)
+                </label>
+                <input
+                  type="text"
+                  value={keteranganAnggaran}
+                  onChange={(e) => {
+                    setKeteranganAnggaran(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder={`${sumberDana} · TA 2027–2030`}
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
               </div>
             </div>
 
