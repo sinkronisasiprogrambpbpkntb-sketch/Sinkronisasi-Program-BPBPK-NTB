@@ -280,7 +280,10 @@ export interface ProposalPreviewModalProps {
   onSelectProposal: (id: string) => void;
   onToggleReadiness: (id: string, key: keyof ReadinessCriteria) => void;
   onUpdateSkorRc: (id: string, skorRc: number) => void;
-  onSaveProposal?: (proposal: UsulanProgram) => void;
+  onSaveProposal?: (
+    proposal: UsulanProgram,
+    options?: { silent?: boolean }
+  ) => void;
   onEditProposal: (proposal: UsulanProgram) => void;
   onDeleteProposal: (proposal: UsulanProgram) => void;
   onFocusMainMap?: (id: string) => void;
@@ -542,6 +545,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     customRc: CustomRcDocumentEntry[];
     additionalRc: AdditionalRcSection[];
     catatanTeknis: string;
+    gambaran: string;
+    urgensi: string;
+    lingkup: string;
+    anggaran: string;
+    keteranganAnggaran: string;
+    output: string;
+    outcome: string;
   }): string =>
     JSON.stringify({
       id: params.id,
@@ -554,6 +564,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       customRc: params.customRc,
       additionalRc: params.additionalRc,
       catatanTeknis: params.catatanTeknis,
+      gambaran: params.gambaran,
+      urgensi: params.urgensi,
+      lingkup: params.lingkup,
+      anggaran: params.anggaran,
+      keteranganAnggaran: params.keteranganAnggaran,
+      output: params.output,
+      outcome: params.outcome,
     });
 
   useEffect(() => {
@@ -642,39 +659,18 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const initialPembahasan = String(resolved.jumlahPembahasanBpbpk ?? 0);
     const initialCatatanTeknis = proposal.catatanTeknis ?? '';
 
-    setRcDraft(initialRc);
-    setRcTableDraft(resolved.rcDetails);
-    setCustomRcDraft(resolved.customRcItems);
-    setAdditionalRcDraft(initialAdditionalRc);
-    setNamaKegiatanUtamaDraft(initialNamaKegiatanUtama);
-    setStatusManualDraft(resolved.statusManual);
-    setPembahasanDraft(initialPembahasan);
-    setLinkDataRcDraft(resolved.linkDataRc);
-    setKeteranganAnggaranDraft(resolved.keteranganAnggaran ?? '');
-    setGambaranDraft(resolveGambaranUmumText(resolved));
-    setIsEditingGambaran(false);
-    setUrgensiDraft(resolveUrgensiStrategisText(resolved, proposal.prioritasNasional));
-    setIsEditingUrgensi(false);
-    setLingkupParagraphDraft(resolveLingkupParagraphText(resolved));
-    setIsEditingLingkup(false);
-    setAnggaranParagraphDraft(
-      resolveKebutuhanAnggaranText(
-        resolved,
-        formatNumberMiliar(initialTotalPagu),
-        initialFallbackMeta
-      )
+    const initialKeteranganAnggaran = resolved.keteranganAnggaran ?? '';
+    const initialGambaran = resolveGambaranUmumText(resolved);
+    const initialUrgensi = resolveUrgensiStrategisText(resolved, proposal.prioritasNasional);
+    const initialLingkup = resolveLingkupParagraphText(resolved);
+    const initialAnggaran = resolveKebutuhanAnggaranText(
+      resolved,
+      formatNumberMiliar(initialTotalPagu),
+      initialFallbackMeta
     );
-    setIsEditingAnggaran(false);
-    setOutputDraft(resolved.outputTambahan ?? '');
-    setOutcomeDraft(resolved.outcomeTambahan ?? '');
-    setIsEditingOutputOutcome(false);
-    setCatatanTeknisDraft(initialCatatanTeknis);
-    setImageDraftUrl(resolved.lokasiGambarUrl);
-    setLocationMediaTab(resolved.lokasiGambarUrl ? 'image' : 'map');
-    setUploadAlert(null);
-
-    lastHydratedProposalIdRef.current = proposal.id;
-    lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+    const initialOutput = resolved.outputTambahan ?? '';
+    const initialOutcome = resolved.outcomeTambahan ?? '';
+    const incomingSnapshot = serializeRcSnapshot({
       id: proposal.id,
       rc: initialRc,
       namaKegiatanUtama: initialNamaKegiatanUtama,
@@ -685,7 +681,50 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       customRc: resolved.customRcItems,
       additionalRc: initialAdditionalRc,
       catatanTeknis: initialCatatanTeknis,
+      gambaran: initialGambaran,
+      urgensi: initialUrgensi,
+      lingkup: initialLingkup,
+      anggaran: initialAnggaran,
+      keteranganAnggaran: initialKeteranganAnggaran,
+      output: initialOutput,
+      outcome: initialOutcome,
     });
+
+    // Skip clobbering active editors when Firestore onSnapshot echoes our already-saved snapshot
+    if (
+      lastHydratedProposalIdRef.current === proposal.id &&
+      incomingSnapshot === lastSavedRcSnapshotRef.current
+    ) {
+      return;
+    }
+
+    setRcDraft(initialRc);
+    setRcTableDraft(resolved.rcDetails);
+    setCustomRcDraft(resolved.customRcItems);
+    setAdditionalRcDraft(initialAdditionalRc);
+    setNamaKegiatanUtamaDraft(initialNamaKegiatanUtama);
+    setStatusManualDraft(resolved.statusManual);
+    setPembahasanDraft(initialPembahasan);
+    setLinkDataRcDraft(resolved.linkDataRc);
+    setKeteranganAnggaranDraft(initialKeteranganAnggaran);
+    setGambaranDraft(initialGambaran);
+    setIsEditingGambaran(false);
+    setUrgensiDraft(initialUrgensi);
+    setIsEditingUrgensi(false);
+    setLingkupParagraphDraft(initialLingkup);
+    setIsEditingLingkup(false);
+    setAnggaranParagraphDraft(initialAnggaran);
+    setIsEditingAnggaran(false);
+    setOutputDraft(initialOutput);
+    setOutcomeDraft(initialOutcome);
+    setIsEditingOutputOutcome(false);
+    setCatatanTeknisDraft(initialCatatanTeknis);
+    setImageDraftUrl(resolved.lokasiGambarUrl);
+    setLocationMediaTab(resolved.lokasiGambarUrl ? 'image' : 'map');
+    setUploadAlert(null);
+
+    lastHydratedProposalIdRef.current = proposal.id;
+    lastSavedRcSnapshotRef.current = incomingSnapshot;
   }, [proposal?.id, proposal]);
 
   useEffect(() => {
@@ -867,6 +906,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       customRc: customRcDraft,
       additionalRc: additionalRcDraft,
       catatanTeknis: catatanTeknisDraft,
+      gambaran: gambaranDraft,
+      urgensi: urgensiDraft,
+      lingkup: lingkupParagraphDraft,
+      anggaran: anggaranParagraphDraft,
+      keteranganAnggaran: keteranganAnggaranDraft,
+      output: outputDraft,
+      outcome: outcomeDraft,
     });
   }, [
     proposal?.id,
@@ -879,6 +925,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     customRcDraft,
     additionalRcDraft,
     catatanTeknisDraft,
+    gambaranDraft,
+    urgensiDraft,
+    lingkupParagraphDraft,
+    anggaranParagraphDraft,
+    keteranganAnggaranDraft,
+    outputDraft,
+    outcomeDraft,
   ]);
 
   const canAutoSaveRc = Boolean(
@@ -919,7 +972,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       if (!updated) return;
       lastSavedRcSnapshotRef.current = snapshotToSave;
       isSelfSavingRef.current = true;
-      onSaveProposal(updated);
+      onSaveProposal(updated, { silent: true });
     };
 
     pendingAutoSaveFnRef.current = runAutoSave;
@@ -1095,17 +1148,44 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     return buildUpdatedProposalFromPreview();
   };
 
-  const handleCommitInlinePreviewSave = () => {
-    if (!allowManageCurrent || !onSaveProposal) return;
+  const commitImmediateProposalSave = (
+    updated: UsulanProgram,
+    snapshotOverrides?: Partial<Parameters<typeof serializeRcSnapshot>[0]>
+  ) => {
+    if (!onSaveProposal || !proposal) return;
     if (autoSaveTimerRef.current !== null) {
       window.clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
     }
     pendingAutoSaveFnRef.current = null;
-    const updated = buildUpdatedProposalFromPreview();
-    lastSavedRcSnapshotRef.current = currentRcSnapshot;
+    lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+      id: proposal.id,
+      rc: rcDraft,
+      namaKegiatanUtama: namaKegiatanUtamaDraft,
+      statusManual: statusManualDraft,
+      pembahasan: pembahasanDraft,
+      linkDataRc: linkDataRcDraft,
+      rcTable: rcTableDraft,
+      customRc: customRcDraft,
+      additionalRc: additionalRcDraft,
+      catatanTeknis: catatanTeknisDraft,
+      gambaran: gambaranDraft,
+      urgensi: urgensiDraft,
+      lingkup: lingkupParagraphDraft,
+      anggaran: anggaranParagraphDraft,
+      keteranganAnggaran: keteranganAnggaranDraft,
+      output: outputDraft,
+      outcome: outcomeDraft,
+      ...snapshotOverrides,
+    });
     isSelfSavingRef.current = true;
     onSaveProposal(updated);
+  };
+
+  const handleCommitInlinePreviewSave = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const updated = buildUpdatedProposalFromPreview();
+    commitImmediateProposalSave(updated);
     triggerRcSaveNotice('Perubahan Detail Status RC & Isian Baru berhasil disimpan.');
   };
 
@@ -1114,10 +1194,11 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const trimmedNext = keteranganAnggaranDraft.trim();
     const trimmedPrev = (details.keteranganAnggaran ?? '').trim();
     if (trimmedNext === trimmedPrev) return;
+    setKeteranganAnggaranDraft(trimmedNext);
     const updated = buildUpdatedProposalFromPreview({
       keteranganAnggaran: trimmedNext,
     });
-    onSaveProposal(updated);
+    commitImmediateProposalSave(updated, { keteranganAnggaran: trimmedNext });
     triggerRcSaveNotice('Keterangan kebutuhan anggaran berhasil disimpan.');
   };
 
@@ -1126,7 +1207,10 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const trimmed = gambaranDraft.trim();
     setGambaranDraft(trimmed);
     setIsEditingGambaran(false);
-    onSaveProposal(buildUpdatedProposalFromPreview({ gambaranUmumParagraf: trimmed }));
+    commitImmediateProposalSave(
+      buildUpdatedProposalFromPreview({ gambaranUmumParagraf: trimmed }),
+      { gambaran: trimmed }
+    );
     triggerRcSaveNotice('Gambaran umum berhasil disimpan.');
   };
 
@@ -1135,20 +1219,26 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const trimmed = urgensiDraft.trim();
     setUrgensiDraft(trimmed);
     setIsEditingUrgensi(false);
-    onSaveProposal(buildUpdatedProposalFromPreview({ urgensiStrategisParagraf: trimmed }));
+    commitImmediateProposalSave(
+      buildUpdatedProposalFromPreview({ urgensiStrategisParagraf: trimmed }),
+      { urgensi: trimmed }
+    );
     triggerRcSaveNotice('Urgensi strategis berhasil disimpan.');
   };
 
   const handleSaveKebutuhanAnggaran = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
     const trimmed = anggaranParagraphDraft.trim();
+    const trimmedKet = keteranganAnggaranDraft.trim();
     setAnggaranParagraphDraft(trimmed);
+    setKeteranganAnggaranDraft(trimmedKet);
     setIsEditingAnggaran(false);
-    onSaveProposal(
+    commitImmediateProposalSave(
       buildUpdatedProposalFromPreview({
         kebutuhanAnggaranParagraf: trimmed,
-        keteranganAnggaran: keteranganAnggaranDraft.trim(),
-      })
+        keteranganAnggaran: trimmedKet,
+      }),
+      { anggaran: trimmed, keteranganAnggaran: trimmedKet }
     );
     triggerRcSaveNotice('Kebutuhan anggaran berhasil disimpan.');
   };
@@ -1160,11 +1250,12 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setOutputDraft(nextOut);
     setOutcomeDraft(nextOutcome);
     setIsEditingOutputOutcome(false);
-    onSaveProposal(
+    commitImmediateProposalSave(
       buildUpdatedProposalFromPreview({
         outputTambahan: nextOut,
         outcomeTambahan: nextOutcome,
-      })
+      }),
+      { output: nextOut, outcome: nextOutcome }
     );
     triggerRcSaveNotice('Output & Outcome berhasil disimpan.');
   };
@@ -1182,7 +1273,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       lingkupPekerjaanParagraf: trimmed,
       lingkupPekerjaan: cleanedLines,
     });
-    onSaveProposal(updated);
+    commitImmediateProposalSave(updated, { lingkup: trimmed });
     triggerRcSaveNotice('Lingkup pekerjaan berhasil disimpan.');
   };
 
@@ -1207,26 +1298,8 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextList = [...additionalRcDraft, newSection];
     setAdditionalRcDraft(nextList);
     if (onSaveProposal) {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
-      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
-        id: proposal.id,
-        rc: rcDraft,
-        namaKegiatanUtama: namaKegiatanUtamaDraft,
-        statusManual: statusManualDraft,
-        pembahasan: pembahasanDraft,
-        linkDataRc: linkDataRcDraft,
-        rcTable: rcTableDraft,
-        customRc: customRcDraft,
-        additionalRc: nextList,
-        catatanTeknis: catatanTeknisDraft,
-      });
-      isSelfSavingRef.current = true;
-      onSaveProposal(updated);
+      commitImmediateProposalSave(updated, { additionalRc: nextList });
     }
     triggerRcSaveNotice(
       `Detail Status RC untuk "Usulan Kegiatan ${nextNumber}" berhasil ditambahkan.`
@@ -1245,26 +1318,8 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextList = additionalRcDraft.filter((sec) => sec.id !== sectionId);
     setAdditionalRcDraft(nextList);
     if (onSaveProposal) {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
-      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
-        id: proposal.id,
-        rc: rcDraft,
-        namaKegiatanUtama: namaKegiatanUtamaDraft,
-        statusManual: statusManualDraft,
-        pembahasan: pembahasanDraft,
-        linkDataRc: linkDataRcDraft,
-        rcTable: rcTableDraft,
-        customRc: customRcDraft,
-        additionalRc: nextList,
-        catatanTeknis: catatanTeknisDraft,
-      });
-      isSelfSavingRef.current = true;
-      onSaveProposal(updated);
+      commitImmediateProposalSave(updated, { additionalRc: nextList });
     }
     triggerRcSaveNotice(
       `Detail Status RC "${target?.namaKegiatan || 'Kegiatan tambahan'}" telah dihapus.`
@@ -1316,11 +1371,6 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setRcTableDraft(synced.rcDetails);
     setCustomRcDraft(synced.customRcItems);
     if (onSaveProposal) {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({
         rcDetails: synced.rcDetails,
         customRcItems: synced.customRcItems,
@@ -1333,23 +1383,16 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         },
         synced.customRcItems
       );
-      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
-        id: proposal.id,
-        rc: rcDraft,
-        namaKegiatanUtama: namaKegiatanUtamaDraft,
-        statusManual: statusManualDraft,
-        pembahasan: pembahasanDraft,
-        linkDataRc: linkDataRcDraft,
-        rcTable: synced.rcDetails,
-        customRc: synced.customRcItems,
-        additionalRc: additionalRcDraft,
-        catatanTeknis: catatanTeknisDraft,
-      });
-      isSelfSavingRef.current = true;
-      onSaveProposal({
-        ...updated,
-        readiness: finalReadiness,
-      });
+      commitImmediateProposalSave(
+        {
+          ...updated,
+          readiness: finalReadiness,
+        },
+        {
+          rcTable: synced.rcDetails,
+          customRc: synced.customRcItems,
+        }
+      );
     } else {
       onToggleReadiness(proposal.id, key);
     }
@@ -1388,25 +1431,10 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setShowNewRcForm(false);
 
     if (onSaveProposal) {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      pendingAutoSaveFnRef.current = null;
-      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
-        id: proposal.id,
-        rc: rcDraft,
-        namaKegiatanUtama: namaKegiatanUtamaDraft,
-        statusManual: statusManualDraft,
-        pembahasan: pembahasanDraft,
-        linkDataRc: linkDataRcDraft,
-        rcTable: rcTableDraft,
-        customRc: nextCustomList,
-        additionalRc: additionalRcDraft,
-        catatanTeknis: catatanTeknisDraft,
-      });
-      isSelfSavingRef.current = true;
-      onSaveProposal(buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }));
+      commitImmediateProposalSave(
+        buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }),
+        { customRc: nextCustomList }
+      );
       triggerRcSaveNotice(`Dokumen "${cleanName}" ditambahkan & disimpan.`);
     } else {
       triggerRcSaveNotice(`Dokumen "${cleanName}" ditambahkan.`);
@@ -1449,25 +1477,10 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextCustomList = customRcDraft.filter((item) => item.id !== id);
     setCustomRcDraft(nextCustomList);
     if (onSaveProposal) {
-      if (autoSaveTimerRef.current !== null) {
-        window.clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = null;
-      }
-      pendingAutoSaveFnRef.current = null;
-      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
-        id: proposal.id,
-        rc: rcDraft,
-        namaKegiatanUtama: namaKegiatanUtamaDraft,
-        statusManual: statusManualDraft,
-        pembahasan: pembahasanDraft,
-        linkDataRc: linkDataRcDraft,
-        rcTable: rcTableDraft,
-        customRc: nextCustomList,
-        additionalRc: additionalRcDraft,
-        catatanTeknis: catatanTeknisDraft,
-      });
-      isSelfSavingRef.current = true;
-      onSaveProposal(buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }));
+      commitImmediateProposalSave(
+        buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }),
+        { customRc: nextCustomList }
+      );
       triggerRcSaveNotice('Isian dokumen RC tambahan dihapus & disimpan.');
     }
   };
@@ -1483,7 +1496,9 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       setImageDraftUrl(dataUrl);
       setLocationMediaTab('image');
       if (allowManageCurrent && onSaveProposal) {
-        onSaveProposal(buildUpdatedProposalFromPreview({ lokasiGambarUrl: dataUrl }));
+        commitImmediateProposalSave(
+          buildUpdatedProposalFromPreview({ lokasiGambarUrl: dataUrl })
+        );
       }
     } catch (err) {
       setUploadAlert(err instanceof Error ? err.message : 'Gagal mengunggah gambar lokasi.');
@@ -2221,6 +2236,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
           </div>
         )}
 
+        {rcSaveNotice && (
+          <div className="px-6 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2 print:hidden">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>{rcSaveNotice}</span>
+          </div>
+        )}
+
         {/* KEMENPU Executive Slide Canvas (Batik PU Theme on Screen & Print) */}
         <div className="flex-1 overflow-y-auto batik-pu-watermark print-batik-watermark print:p-0">
           <div className="h-2.5 w-full batik-pu-strip border-b-2 border-[#E89611] shrink-0" aria-hidden="true" />
@@ -2289,6 +2311,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     }}
                     ariaLabel="Paragraf Gambaran Umum"
                     placeholder="Tulis gambaran umum... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
+                    footerNote="Perubahan tersimpan otomatis."
                   />
                 )}
                 <div
@@ -2349,6 +2372,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     }}
                     ariaLabel="Paragraf Urgensi Strategis"
                     placeholder="Tulis urgensi strategis... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
+                    footerNote="Perubahan tersimpan otomatis."
                   />
                 )}
                 <div
@@ -2413,6 +2437,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     ariaLabel="Paragraf Lingkup Pekerjaan"
                     placeholder="Tulis paragraf lingkup pekerjaan... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
                     rows={6}
+                    footerNote="Perubahan tersimpan otomatis."
                   />
                 )}
                 <div
@@ -2497,6 +2522,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     ariaLabel="Paragraf Kebutuhan Anggaran"
                     placeholder="Contoh: Estimasi total kebutuhan anggaran sebesar **Rp 25,00 Miliar** (APBN Rupiah Murni · TA 2027)"
                     rows={4}
+                    footerNote="Perubahan tersimpan otomatis."
                   />
                 )}
                 <div
@@ -2568,26 +2594,31 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                         showActions={false}
                       />
                     </div>
-                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOutputDraft(details.outputTambahan ?? '');
-                          setOutcomeDraft(details.outcomeTambahan ?? '');
-                          setIsEditingOutputOutcome(false);
-                        }}
-                        className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSaveOutputOutcome}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer"
-                      >
-                        <Save className="w-3 h-3" />
-                        <span>Simpan</span>
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                      <span className="text-[10px] text-slate-500">
+                        Perubahan tersimpan otomatis.
+                      </span>
+                      <div className="flex items-center justify-end gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOutputDraft(details.outputTambahan ?? '');
+                            setOutcomeDraft(details.outcomeTambahan ?? '');
+                            setIsEditingOutputOutcome(false);
+                          }}
+                          className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveOutputOutcome}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer"
+                        >
+                          <Save className="w-3 h-3" />
+                          <span>Simpan</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

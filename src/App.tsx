@@ -1167,12 +1167,14 @@ function DashboardWorkspace() {
   );
 
   const handleSaveSingleFromPanel = useCallback(
-    async (target: UsulanProgram) => {
+    async (target: UsulanProgram, options?: { silent?: boolean }) => {
       if (!canEdit) return;
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
+      if (!options?.silent) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
 
       const existing = proposalsRef.current.find((p) => p.id === target.id);
       const enriched: UsulanProgram = {
@@ -1193,11 +1195,15 @@ function DashboardWorkspace() {
 
       try {
         await saveProposalToFirestore(enriched);
-        showNotice(`Perubahan pada usulan "${enriched.kodeUsulan}" berhasil disimpan.`);
+        if (!options?.silent) {
+          showNotice(`Perubahan pada usulan "${enriched.kodeUsulan}" berhasil disimpan.`);
+        }
       } catch (err) {
         const quota = extractQuotaNoticeFromError(err);
         if (quota) setDbQuotaAlert({ message: quota.message, upgradeUrl: quota.upgradeUrl });
-        showNotice('Perubahan usulan tersimpan secara lokal (sinkronisasi Cloud tertunda).');
+        if (!options?.silent) {
+          showNotice('Perubahan usulan tersimpan secara lokal (sinkronisasi Cloud tertunda).');
+        }
       }
     },
     [canEdit, markLocalBootstrapped, showNotice]
@@ -2545,7 +2551,7 @@ function DashboardWorkspace() {
         }}
         onToggleReadiness={(id, key) => void handleToggleReadiness(id, key)}
         onUpdateSkorRc={(id, val) => void handleUpdateSkorRc(id, val)}
-        onSaveProposal={(p) => void handleSaveSingleFromPanel(p)}
+        onSaveProposal={(p, opts) => void handleSaveSingleFromPanel(p, opts)}
         onEditProposal={(p) => {
           if (showTemplateDemo) {
             setShowTemplateDemo(false);
