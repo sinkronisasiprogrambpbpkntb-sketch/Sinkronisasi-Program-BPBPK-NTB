@@ -433,6 +433,18 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       latarBelakang: latarBelakang.trim(),
       dasarPenugasan: dasarPenugasan.trim(),
       manfaatKegiatan: manfaatKegiatan.trim(),
+      ...(editingProposal?.templateDetails?.lingkupPekerjaanParagraf
+        ? { lingkupPekerjaanParagraf: editingProposal.templateDetails.lingkupPekerjaanParagraf }
+        : {}),
+      ...(editingProposal?.templateDetails?.gambaranUmumParagraf
+        ? { gambaranUmumParagraf: editingProposal.templateDetails.gambaranUmumParagraf }
+        : {}),
+      ...(editingProposal?.templateDetails?.urgensiStrategisParagraf
+        ? { urgensiStrategisParagraf: editingProposal.templateDetails.urgensiStrategisParagraf }
+        : {}),
+      ...(editingProposal?.templateDetails?.kebutuhanAnggaranParagraf
+        ? { kebutuhanAnggaranParagraf: editingProposal.templateDetails.kebutuhanAnggaranParagraf }
+        : {}),
       lingkupPekerjaan: parsedLingkup,
       biayaFisikMiliar: Number(parsedFisik.toFixed(2)),
       biayaSupervisiMiliar: Number(parsedSupervisi.toFixed(2)),

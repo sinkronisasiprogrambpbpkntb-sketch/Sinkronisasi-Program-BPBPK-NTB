@@ -108,6 +108,10 @@ export interface ProposalTemplateDetails {
   dasarPenugasan?: string;
   manfaatKegiatan?: string;
   lingkupPekerjaan?: string[];
+  lingkupPekerjaanParagraf?: string;
+  gambaranUmumParagraf?: string;
+  urgensiStrategisParagraf?: string;
+  kebutuhanAnggaranParagraf?: string;
   biayaFisikMiliar?: number;
   biayaSupervisiMiliar?: number;
   keteranganAnggaran?: string;

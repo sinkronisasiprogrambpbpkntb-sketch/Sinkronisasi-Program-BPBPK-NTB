@@ -16,6 +16,7 @@ import {
   MapPin,
   PenLine,
   PieChart,
+  Presentation,
   Printer,
   Square,
   Target,
@@ -35,6 +36,14 @@ import {
   ProposalProfilePdfInput,
   ProposalProfilePdfPreviewPayload,
 } from '../utils/exportProposalProfilePdf';
+import { exportProposalProfilePptx } from '../utils/exportProposalProfilePptx';
+import {
+  renderInlineFormattedText,
+  resolveGambaranUmumText,
+  resolveKebutuhanAnggaranText,
+  resolveLingkupParagraphText,
+  resolveUrgensiStrategisText,
+} from '../utils/inlineFormat';
 import {
   loadPuBatikAssets,
   loadPuWordmarkDataUrl,
@@ -176,6 +185,7 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
   pdfInput,
 }) => {
   const [mode, setMode] = useState<PreviewMode>(initialMode);
+  const [isExportingPptx, setIsExportingPptx] = useState(false);
   const [zoomPct, setZoomPct] = useState<number>(100);
   const [pdfPayload, setPdfPayload] = useState<ProposalProfilePdfPreviewPayload | null>(null);
   const [pdfLinkCopied, setPdfLinkCopied] = useState<boolean>(false);
@@ -514,6 +524,35 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
 
           <button
             type="button"
+            disabled={isExportingPptx}
+            onClick={() => {
+              if (isExportingPptx) return;
+              setIsExportingPptx(true);
+              void (async () => {
+                try {
+                  const [wordmarkDataUrl, batikAssets] = await Promise.all([
+                    loadPuWordmarkDataUrl(),
+                    loadPuBatikAssets(),
+                  ]);
+                  await exportProposalProfilePptx({
+                    ...pdfInput,
+                    wordmarkDataUrl,
+                    batikAssets,
+                  });
+                } finally {
+                  setIsExportingPptx(false);
+                }
+              })();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 border border-orange-300/40 rounded-lg transition-colors cursor-pointer disabled:cursor-wait whitespace-nowrap"
+            title="Unduh Profil Usulan dalam format PowerPoint (.pptx)"
+          >
+            <Presentation className="w-3.5 h-3.5 text-amber-200" />
+            <span>{isExportingPptx ? 'Menyusun PPT...' : 'Unduh PPTX'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onDownloadPdf}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#051044] bg-[#E89611] hover:bg-amber-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
@@ -635,16 +674,9 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     <h4 className="text-xs sm:text-sm font-bold text-white">Gambaran Umum</h4>
                   </div>
                   <div className="p-3.5">
-                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                    <li>
-                      <strong className="text-slate-800">Latar belakang: </strong>
-                      {details.latarBelakang}
-                    </li>
-                    <li>
-                      <strong className="text-slate-800">Dasar penugasan: </strong>
-                      {details.dasarPenugasan}
-                    </li>
-                  </ul>
+                    <div className="text-[11px] text-slate-700 leading-relaxed">
+                      {renderInlineFormattedText(resolveGambaranUmumText(details))}
+                    </div>
                   </div>
                 </div>
 
@@ -656,16 +688,11 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5">
-                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                    <li>
-                      <strong className="text-slate-800">Dukungan Prioritas: </strong>
-                      {proposal.prioritasNasional}
-                    </li>
-                    <li>
-                      <strong className="text-slate-800">Manfaat kegiatan: </strong>
-                      {details.manfaatKegiatan}
-                    </li>
-                  </ul>
+                    <div className="text-[11px] text-slate-700 leading-relaxed">
+                      {renderInlineFormattedText(
+                        resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -677,14 +704,15 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5">
-                  <ul className="space-y-1 text-[11px] text-slate-700 leading-relaxed">
-                    {(details.lingkupPekerjaan ?? []).map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <Square className="w-3 h-3 text-slate-600 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="text-[11px] text-slate-700 leading-relaxed">
+                      {resolveLingkupParagraphText(details).trim() ? (
+                        renderInlineFormattedText(resolveLingkupParagraphText(details))
+                      ) : (
+                        <span className="text-slate-400 italic">
+                          Belum ada rincian lingkup pekerjaan.
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -699,18 +727,15 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed flex items-center">
-                    <p>
-                      Estimasi total kebutuhan anggaran sebesar{' '}
-                      <strong className="font-mono text-slate-900">
-                        Rp {formatNumberMiliar(totalPagu)} Miliar
-                      </strong>{' '}
-                      <span className="text-slate-500">
-                        (
-                        {details.keteranganAnggaran?.trim() ||
-                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
+                    <div>
+                      {renderInlineFormattedText(
+                        resolveKebutuhanAnggaranText(
+                          details,
+                          formatNumberMiliar(totalPagu),
+                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
                         )
-                      </span>
-                    </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -724,11 +749,19 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                   <div className="p-3.5 grid grid-cols-2 gap-3 text-[11px] text-slate-700 leading-relaxed">
                     <div>
                       <div className="font-bold text-slate-900">Output</div>
-                      <div>❖ {details.outputTambahan || '—'}</div>
+                      <div>
+                        {details.outputTambahan?.trim()
+                          ? renderInlineFormattedText(details.outputTambahan)
+                          : '—'}
+                      </div>
                     </div>
                     <div>
                       <div className="font-bold text-slate-900">Outcome</div>
-                      <div>❖ {details.outcomeTambahan || '—'}</div>
+                      <div>
+                        {details.outcomeTambahan?.trim()
+                          ? renderInlineFormattedText(details.outcomeTambahan)
+                          : '—'}
+                      </div>
                     </div>
                   </div>
                 </div>

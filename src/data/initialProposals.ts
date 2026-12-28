@@ -1551,6 +1551,14 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
               ? [`Pekerjaan fisik kapasitas ${proposal.volumeTarget} ${proposal.satuanTarget}`]
               : []),
           ],
+    lingkupPekerjaanParagraf:
+      typeof d.lingkupPekerjaanParagraf === 'string' ? d.lingkupPekerjaanParagraf : '',
+    gambaranUmumParagraf:
+      typeof d.gambaranUmumParagraf === 'string' ? d.gambaranUmumParagraf : '',
+    urgensiStrategisParagraf:
+      typeof d.urgensiStrategisParagraf === 'string' ? d.urgensiStrategisParagraf : '',
+    kebutuhanAnggaranParagraf:
+      typeof d.kebutuhanAnggaranParagraf === 'string' ? d.kebutuhanAnggaranParagraf : '',
     biayaFisikMiliar,
     biayaSupervisiMiliar,
     keteranganAnggaran: d.keteranganAnggaran?.trim() ?? '',

@@ -20,6 +20,13 @@ import {
   getCachedPuWordmarkDataUrl,
   PuBatikPdfAssets,
 } from './puLogoAsset';
+import {
+  parseInlineFormat,
+  resolveGambaranUmumText,
+  resolveKebutuhanAnggaranText,
+  resolveLingkupParagraphText,
+  resolveUrgensiStrategisText,
+} from './inlineFormat';
 
 function getSafePdfExternalUrl(raw?: string): string | null {
   const trimmed = (raw ?? '').trim();
@@ -498,69 +505,90 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   const r1X2 = r1X1 + r1W1 + gap;
   const r1X3 = r1X2 + r1W2 + gap;
 
+  const drawFormattedParagraph = (
+    text: string,
+    baseX: number,
+    startY: number,
+    maxW: number,
+    maxY: number,
+    fontSize: number,
+    lineStep: number,
+    color: [number, number, number] = SLATE_700
+  ) => {
+    doc.setFontSize(fontSize);
+    doc.setTextColor(...color);
+    let cy = startY;
+    text
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .forEach((para) => {
+        if (cy > maxY) return;
+        if (!para.trim()) {
+          cy += lineStep * 0.65;
+          return;
+        }
+        const segs = parseInlineFormat(sanitizePdfText(para));
+        let curX = baseX;
+        segs.forEach((seg) => {
+          const style =
+            seg.bold && seg.italic
+              ? 'bolditalic'
+              : seg.bold
+                ? 'bold'
+                : seg.italic
+                  ? 'italic'
+                  : 'normal';
+          doc.setFont('helvetica', style);
+          const words = seg.text.split(/(\s+)/);
+          words.forEach((word) => {
+            if (!word || cy > maxY) return;
+            const w = doc.getTextWidth(word);
+            if (curX > baseX && curX + w > baseX + maxW && word.trim()) {
+              cy += lineStep;
+              curX = baseX;
+              if (cy > maxY) return;
+            }
+            if (curX === baseX && !word.trim()) return;
+            doc.text(word, curX, cy);
+            curX += w;
+          });
+        });
+        cy += lineStep * 1.05;
+      });
+  };
+
   drawCardFrame(doc, r1X1, row1Y, r1W1, row1H, 'Gambaran Umum');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.0);
-  doc.setTextColor(...SLATE_700);
-  let y1 = row1Y + 12.2;
-  const latarLines = doc
-    .splitTextToSize(sanitizePdfText(`- Latar belakang: ${details.latarBelakang ?? '-'}`), r1W1 - 7)
-    .slice(0, 3) as string[];
-  latarLines.forEach((line) => {
-    doc.text(line, r1X1 + 3.5, y1);
-    y1 += 3.2;
-  });
-  y1 += 0.9;
-  const dasarLines = doc
-    .splitTextToSize(sanitizePdfText(`- Dasar penugasan: ${details.dasarPenugasan ?? '-'}`), r1W1 - 7)
-    .slice(0, 3) as string[];
-  dasarLines.forEach((line) => {
-    if (y1 <= row1Y + row1H - 2.0) {
-      doc.text(line, r1X1 + 3.5, y1);
-      y1 += 3.2;
-    }
-  });
+  drawFormattedParagraph(
+    resolveGambaranUmumText(details),
+    r1X1 + 3.5,
+    row1Y + 12.2,
+    r1W1 - 7,
+    row1Y + row1H - 2.0,
+    6.9,
+    3.1
+  );
 
   drawCardFrame(doc, r1X2, row1Y, r1W2, row1H, 'Urgensi Strategis');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.0);
-  doc.setTextColor(...SLATE_700);
-  let y2 = row1Y + 12.2;
-  const pnLines = doc
-    .splitTextToSize(sanitizePdfText(`- Dukungan Prioritas: ${proposal.prioritasNasional}`), r1W2 - 7)
-    .slice(0, 2) as string[];
-  pnLines.forEach((line) => {
-    doc.text(line, r1X2 + 3.5, y2);
-    y2 += 3.2;
-  });
-  y2 += 0.9;
-  const manfaatLines = doc
-    .splitTextToSize(sanitizePdfText(`- Manfaat kegiatan: ${details.manfaatKegiatan ?? '-'}`), r1W2 - 7)
-    .slice(0, 4) as string[];
-  manfaatLines.forEach((line) => {
-    if (y2 <= row1Y + row1H - 2.0) {
-      doc.text(line, r1X2 + 3.5, y2);
-      y2 += 3.2;
-    }
-  });
+  drawFormattedParagraph(
+    resolveUrgensiStrategisText(details, proposal.prioritasNasional),
+    r1X2 + 3.5,
+    row1Y + 12.2,
+    r1W2 - 7,
+    row1Y + row1H - 2.0,
+    6.9,
+    3.1
+  );
 
   drawCardFrame(doc, r1X3, row1Y, r1W3, row1H, 'Lingkup Pekerjaan');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.9);
-  doc.setTextColor(...SLATE_700);
-  let y3 = row1Y + 12.2;
-  (details.lingkupPekerjaan ?? []).slice(0, 5).forEach((item) => {
-    const wrapped = doc
-      .splitTextToSize(sanitizePdfText(`[ ] ${item}`), r1W3 - 7)
-      .slice(0, 2) as string[];
-    wrapped.forEach((line) => {
-      if (y3 <= row1Y + row1H - 2.0) {
-        doc.text(line, r1X3 + 3.5, y3);
-        y3 += 3.1;
-      }
-    });
-    y3 += 0.6;
-  });
+  drawFormattedParagraph(
+    resolveLingkupParagraphText(details),
+    r1X3 + 3.5,
+    row1Y + 12.2,
+    r1W3 - 7,
+    row1Y + row1H - 2.0,
+    6.9,
+    3.1
+  );
 
   // ROW 2: Kebutuhan Anggaran (50%) | Output & Outcome (50%)
   const row2Y = row1Y + row1H + 2.5;
@@ -570,23 +598,20 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   const r2X2 = marginX + r2W + gap;
 
   drawCardFrame(doc, r2X1, row2Y, r2W, row2H, 'Kebutuhan Anggaran');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
-  doc.setTextColor(...SLATE_900);
-  const keteranganAnggaranText =
-    details.keteranganAnggaran?.trim() ||
-    `${proposal.sumberDana} | ${formatActiveYears(proposal.pagu)}`;
-  const anggaranLines = doc
-    .splitTextToSize(
-      sanitizePdfText(
-        `Estimasi total kebutuhan anggaran sebesar Rp ${formatNumberMiliar(totalPagu)} Miliar (${keteranganAnggaranText})`
-      ),
-      r2W - 7
-    )
-    .slice(0, 3) as string[];
-  anggaranLines.forEach((line, idx) => {
-    doc.text(line, r2X1 + 3.5, row2Y + 14.5 + idx * 3.6);
-  });
+  drawFormattedParagraph(
+    resolveKebutuhanAnggaranText(
+      details,
+      formatNumberMiliar(totalPagu),
+      `${proposal.sumberDana} | ${formatActiveYears(proposal.pagu)}`
+    ),
+    r2X1 + 3.5,
+    row2Y + 13.5,
+    r2W - 7,
+    row2Y + row2H - 2.0,
+    7.4,
+    3.5,
+    SLATE_900
+  );
 
   drawCardFrame(doc, r2X2, row2Y, r2W, row2H, 'Output & Outcome');
   const ooColW = (r2W - 10) / 2;
@@ -596,21 +621,24 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   doc.text('Output', r2X2 + 3.5, row2Y + 12.0);
   doc.text('Outcome', r2X2 + 3.5 + ooColW + 3, row2Y + 12.0);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.8);
-  doc.setTextColor(...SLATE_700);
-  const outLines = doc
-    .splitTextToSize(sanitizePdfText(details.outputTambahan || '-'), ooColW)
-    .slice(0, 3) as string[];
-  outLines.forEach((line, idx) => {
-    doc.text(line, r2X2 + 3.5, row2Y + 15.6 + idx * 3.1);
-  });
-  const outcomeLines = doc
-    .splitTextToSize(sanitizePdfText(details.outcomeTambahan || '-'), ooColW)
-    .slice(0, 3) as string[];
-  outcomeLines.forEach((line, idx) => {
-    doc.text(line, r2X2 + 3.5 + ooColW + 3, row2Y + 15.6 + idx * 3.1);
-  });
+  drawFormattedParagraph(
+    details.outputTambahan?.trim() || '-',
+    r2X2 + 3.5,
+    row2Y + 15.6,
+    ooColW,
+    row2Y + row2H - 1.8,
+    6.8,
+    3.1
+  );
+  drawFormattedParagraph(
+    details.outcomeTambahan?.trim() || '-',
+    r2X2 + 3.5 + ooColW + 3,
+    row2Y + 15.6,
+    ooColW,
+    row2Y + row2H - 1.8,
+    6.8,
+    3.1
+  );
 
   const shouldIncludeDetailRc = input.includeDetailRc !== false;
 

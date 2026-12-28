@@ -24,6 +24,7 @@ import {
   PenLine,
   PieChart,
   Plus,
+  Presentation,
   Printer,
   RotateCcw,
   Save,
@@ -37,6 +38,16 @@ import {
   exportProposalProfilePdf,
   ProposalProfilePdfInput,
 } from '../utils/exportProposalProfilePdf';
+import { exportProposalProfilePptx } from '../utils/exportProposalProfilePptx';
+import {
+  inlineFormatToSafeHtml,
+  renderInlineFormattedText,
+  resolveGambaranUmumText,
+  resolveKebutuhanAnggaranText,
+  resolveLingkupParagraphText,
+  resolveUrgensiStrategisText,
+  stripInlineFormat,
+} from '../utils/inlineFormat';
 import { PdfSignatoriesConfig } from '../utils/exportRcInfographicPdf';
 import {
   getCachedPuWordmarkDataUrl,
@@ -45,6 +56,7 @@ import {
   PU_WORDMARK_SRC,
 } from '../utils/puLogoAsset';
 import { AdditionalRcSectionCard } from './AdditionalRcSectionCard';
+import { InlineFormattedParagraphEditor } from './InlineFormattedParagraphEditor';
 import { ProposalPdfPreviewOverlay } from './ProposalPdfPreviewOverlay';
 import { JabatanSelectField } from './JabatanSelectField';
 import {
@@ -477,10 +489,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
   const [pembahasanDraft, setPembahasanDraft] = useState<string>('0');
   const [linkDataRcDraft, setLinkDataRcDraft] = useState<string>('');
   const [keteranganAnggaranDraft, setKeteranganAnggaranDraft] = useState<string>('');
+  const [gambaranDraft, setGambaranDraft] = useState<string>('');
+  const [isEditingGambaran, setIsEditingGambaran] = useState<boolean>(false);
+  const [urgensiDraft, setUrgensiDraft] = useState<string>('');
+  const [isEditingUrgensi, setIsEditingUrgensi] = useState<boolean>(false);
+  const [lingkupParagraphDraft, setLingkupParagraphDraft] = useState<string>('');
+  const [isEditingLingkup, setIsEditingLingkup] = useState<boolean>(false);
+  const [anggaranParagraphDraft, setAnggaranParagraphDraft] = useState<string>('');
+  const [isEditingAnggaran, setIsEditingAnggaran] = useState<boolean>(false);
+  const [outputDraft, setOutputDraft] = useState<string>('');
+  const [outcomeDraft, setOutcomeDraft] = useState<string>('');
+  const [isEditingOutputOutcome, setIsEditingOutputOutcome] = useState<boolean>(false);
   const [catatanTeknisDraft, setCatatanTeknisDraft] = useState<string>('');
   const [imageDraftUrl, setImageDraftUrl] = useState<string | undefined>(undefined);
   const [uploadAlert, setUploadAlert] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState<boolean>(false);
+  const [isExportingPptx, setIsExportingPptx] = useState<boolean>(false);
   const [includeDetailRcInPdf, setIncludeDetailRcInPdf] = useState<boolean>(true);
   const [showDetailedRc, setShowDetailedRc] = useState<boolean>(false);
   const [showNewRcForm, setShowNewRcForm] = useState<boolean>(false);
@@ -526,10 +550,23 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       setPembahasanDraft('0');
       setLinkDataRcDraft('');
       setKeteranganAnggaranDraft('');
+      setGambaranDraft('');
+      setIsEditingGambaran(false);
+      setUrgensiDraft('');
+      setIsEditingUrgensi(false);
+      setLingkupParagraphDraft('');
+      setIsEditingLingkup(false);
+      setAnggaranParagraphDraft('');
+      setIsEditingAnggaran(false);
+      setOutputDraft('');
+      setOutcomeDraft('');
+      setIsEditingOutputOutcome(false);
       setCatatanTeknisDraft('');
       return;
     }
     const resolved = resolveProposalTemplateDetails(proposal);
+    const initialTotalPagu = getTotalPaguUsulan(proposal.pagu);
+    const initialFallbackMeta = `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`;
     setRcDraft(
       String(getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage)
     );
@@ -541,6 +578,23 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setPembahasanDraft(String(resolved.jumlahPembahasanBpbpk ?? 0));
     setLinkDataRcDraft(resolved.linkDataRc);
     setKeteranganAnggaranDraft(resolved.keteranganAnggaran ?? '');
+    setGambaranDraft(resolveGambaranUmumText(resolved));
+    setIsEditingGambaran(false);
+    setUrgensiDraft(resolveUrgensiStrategisText(resolved, proposal.prioritasNasional));
+    setIsEditingUrgensi(false);
+    setLingkupParagraphDraft(resolveLingkupParagraphText(resolved));
+    setIsEditingLingkup(false);
+    setAnggaranParagraphDraft(
+      resolveKebutuhanAnggaranText(
+        resolved,
+        formatNumberMiliar(initialTotalPagu),
+        initialFallbackMeta
+      )
+    );
+    setIsEditingAnggaran(false);
+    setOutputDraft(resolved.outputTambahan ?? '');
+    setOutcomeDraft(resolved.outcomeTambahan ?? '');
+    setIsEditingOutputOutcome(false);
     setCatatanTeknisDraft(proposal.catatanTeknis ?? '');
     setImageDraftUrl(resolved.lokasiGambarUrl);
     setLocationMediaTab(resolved.lokasiGambarUrl ? 'image' : 'map');
@@ -627,8 +681,20 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       parsedPembahasan !== null && Number.isFinite(parsedPembahasan)
         ? Math.min(999, Math.max(0, Math.round(parsedPembahasan)))
         : resolvedDetails.jumlahPembahasanBpbpk;
+    const liveLingkupLines = lingkupParagraphDraft
+      .split('\n')
+      .map((line) => stripInlineFormat(line).trim())
+      .filter(Boolean);
     const liveDetails = {
       ...resolvedDetails,
+      gambaranUmumParagraf: gambaranDraft,
+      urgensiStrategisParagraf: urgensiDraft,
+      lingkupPekerjaanParagraf: lingkupParagraphDraft,
+      lingkupPekerjaan:
+        liveLingkupLines.length > 0 ? liveLingkupLines : resolvedDetails.lingkupPekerjaan,
+      kebutuhanAnggaranParagraf: anggaranParagraphDraft,
+      outputTambahan: outputDraft,
+      outcomeTambahan: outcomeDraft,
       keteranganAnggaran: keteranganAnggaranDraft.trim(),
       namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
       statusManual: statusManualDraft.trim(),
@@ -668,6 +734,12 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     pembahasanDraft,
     linkDataRcDraft,
     keteranganAnggaranDraft,
+    gambaranDraft,
+    urgensiDraft,
+    lingkupParagraphDraft,
+    anggaranParagraphDraft,
+    outputDraft,
+    outcomeDraft,
     catatanTeknisDraft,
     includeDetailRcInPdf,
     imageDraftUrl,
@@ -784,7 +856,20 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       latarBelakang: details.latarBelakang,
       dasarPenugasan: details.dasarPenugasan,
       manfaatKegiatan: details.manfaatKegiatan,
-      lingkupPekerjaan: details.lingkupPekerjaan,
+      gambaranUmumParagraf: gambaranDraft,
+      urgensiStrategisParagraf: urgensiDraft,
+      lingkupPekerjaanParagraf: lingkupParagraphDraft,
+      lingkupPekerjaan:
+        lingkupParagraphDraft
+          .split('\n')
+          .map((line) => stripInlineFormat(line).trim())
+          .filter(Boolean).length > 0
+          ? lingkupParagraphDraft
+              .split('\n')
+              .map((line) => stripInlineFormat(line).trim())
+              .filter(Boolean)
+          : details.lingkupPekerjaan,
+      kebutuhanAnggaranParagraf: anggaranParagraphDraft,
       biayaFisikMiliar: details.biayaFisikMiliar,
       biayaSupervisiMiliar: details.biayaSupervisiMiliar,
       keteranganAnggaran: keteranganAnggaranDraft.trim(),
@@ -792,8 +877,8 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       durasiBulan: details.durasiBulan,
       waktuMulai: details.waktuMulai,
       waktuSelesai: details.waktuSelesai,
-      outputTambahan: details.outputTambahan,
-      outcomeTambahan: details.outcomeTambahan,
+      outputTambahan: outputDraft,
+      outcomeTambahan: outcomeDraft,
       deskripsiLokasi: details.deskripsiLokasi,
       lokasiGambarUrl: imageDraftUrl,
       namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
@@ -833,6 +918,71 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     });
     onSaveProposal(updated);
     triggerRcSaveNotice('Keterangan kebutuhan anggaran berhasil disimpan.');
+  };
+
+  const handleSaveGambaranUmum = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const trimmed = gambaranDraft.trim();
+    setGambaranDraft(trimmed);
+    setIsEditingGambaran(false);
+    onSaveProposal(buildUpdatedProposalFromPreview({ gambaranUmumParagraf: trimmed }));
+    triggerRcSaveNotice('Gambaran umum berhasil disimpan.');
+  };
+
+  const handleSaveUrgensiStrategis = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const trimmed = urgensiDraft.trim();
+    setUrgensiDraft(trimmed);
+    setIsEditingUrgensi(false);
+    onSaveProposal(buildUpdatedProposalFromPreview({ urgensiStrategisParagraf: trimmed }));
+    triggerRcSaveNotice('Urgensi strategis berhasil disimpan.');
+  };
+
+  const handleSaveKebutuhanAnggaran = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const trimmed = anggaranParagraphDraft.trim();
+    setAnggaranParagraphDraft(trimmed);
+    setIsEditingAnggaran(false);
+    onSaveProposal(
+      buildUpdatedProposalFromPreview({
+        kebutuhanAnggaranParagraf: trimmed,
+        keteranganAnggaran: keteranganAnggaranDraft.trim(),
+      })
+    );
+    triggerRcSaveNotice('Kebutuhan anggaran berhasil disimpan.');
+  };
+
+  const handleSaveOutputOutcome = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const nextOut = outputDraft.trim();
+    const nextOutcome = outcomeDraft.trim();
+    setOutputDraft(nextOut);
+    setOutcomeDraft(nextOutcome);
+    setIsEditingOutputOutcome(false);
+    onSaveProposal(
+      buildUpdatedProposalFromPreview({
+        outputTambahan: nextOut,
+        outcomeTambahan: nextOutcome,
+      })
+    );
+    triggerRcSaveNotice('Output & Outcome berhasil disimpan.');
+  };
+
+  const handleSaveLingkupPekerjaan = () => {
+    if (!allowManageCurrent || !onSaveProposal) return;
+    const trimmed = lingkupParagraphDraft.trim();
+    const cleanedLines = trimmed
+      .split('\n')
+      .map((line) => stripInlineFormat(line).trim())
+      .filter(Boolean);
+    setLingkupParagraphDraft(trimmed);
+    setIsEditingLingkup(false);
+    const updated = buildUpdatedProposalFromPreview({
+      lingkupPekerjaanParagraf: trimmed,
+      lingkupPekerjaan: cleanedLines,
+    });
+    onSaveProposal(updated);
+    triggerRcSaveNotice('Lingkup pekerjaan berhasil disimpan.');
   };
 
   const handleAddAdditionalRcSection = () => {
@@ -1037,9 +1187,11 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       .join('');
     const rcRowsHtml = `${standardRcRowsHtml}${customRcRowsHtml}`;
 
-    const lingkupHtml = details.lingkupPekerjaan
-      .map((item) => `<li style="margin-bottom:4px;">&#9744; ${item}</li>`)
-      .join('');
+    const activeLingkupParagraph =
+      lingkupParagraphDraft.trim() || resolveLingkupParagraphText(details);
+    const lingkupHtml = `<div style="font-size:12.5px;line-height:1.6;">${inlineFormatToSafeHtml(
+      activeLingkupParagraph
+    )}</div>`;
 
     const htmlWordmarkSrc =
       getCachedPuWordmarkDataUrl() || `${window.location.origin}${PU_WORDMARK_SRC}`;
@@ -1094,26 +1246,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     <div class="row3">
       <div class="card">
         <div class="card-title">Gambaran Umum</div>
-        <div class="card-body" style="font-size:12.5px;line-height:1.55;">
-          <ul>
-            <li><strong>Latar belakang:</strong> ${details.latarBelakang}</li>
-            <li><strong>Dasar penugasan:</strong> ${details.dasarPenugasan}</li>
-          </ul>
+        <div class="card-body" style="font-size:12.5px;line-height:1.6;">
+          ${inlineFormatToSafeHtml(gambaranDraft.trim() || resolveGambaranUmumText(details))}
         </div>
       </div>
       <div class="card">
         <div class="card-title">Urgensi Strategis</div>
-        <div class="card-body">
-          <ul>
-            <li>${proposal.prioritasNasional}</li>
-            <li>${details.manfaatKegiatan}</li>
-          </ul>
+        <div class="card-body" style="font-size:12.5px;line-height:1.6;">
+          ${inlineFormatToSafeHtml(
+            urgensiDraft.trim() || resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+          )}
         </div>
       </div>
       <div class="card">
         <div class="card-title">Lingkup Pekerjaan</div>
         <div class="card-body">
-          <ul style="list-style:none;padding-left:0;">${lingkupHtml}</ul>
+          ${lingkupHtml}
         </div>
       </div>
     </div>
@@ -1121,14 +1269,14 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       <div class="card">
         <div class="card-title">Kebutuhan Anggaran</div>
         <div class="card-body" style="font-size:12.5px;line-height:1.6;">
-          <div>Estimasi total kebutuhan anggaran sebesar <strong>Rp ${formatNumberMiliar(totalPagu)} Miliar</strong> (${(
-            keteranganAnggaranDraft.trim() ||
-            `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
-          )
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')})</div>
+          ${inlineFormatToSafeHtml(
+            anggaranParagraphDraft.trim() ||
+              resolveKebutuhanAnggaranText(
+                { ...details, keteranganAnggaran: keteranganAnggaranDraft.trim() || details.keteranganAnggaran },
+                formatNumberMiliar(totalPagu),
+                `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
+              )
+          )}
         </div>
       </div>
       <div class="card">
@@ -1136,11 +1284,19 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12.5px;line-height:1.6;">
           <div>
             <strong>Output</strong>
-            ${details.outputTambahan ? `<div>&#10070; ${details.outputTambahan}</div>` : '<div>&#10070; —</div>'}
+            <div>${
+              (outputDraft.trim() || details.outputTambahan?.trim())
+                ? inlineFormatToSafeHtml(outputDraft.trim() || details.outputTambahan || '')
+                : '—'
+            }</div>
           </div>
           <div>
             <strong>Outcome</strong>
-            ${details.outcomeTambahan ? `<div>&#10070; ${details.outcomeTambahan}</div>` : '<div>&#10070; —</div>'}
+            <div>${
+              (outcomeDraft.trim() || details.outcomeTambahan?.trim())
+                ? inlineFormatToSafeHtml(outcomeDraft.trim() || details.outcomeTambahan || '')
+                : '—'
+            }</div>
           </div>
         </div>
       </div>
@@ -1407,6 +1563,35 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
 
                 <button
                   type="button"
+                  disabled={isExportingPptx}
+                  onClick={() => {
+                    if (isExportingPptx) return;
+                    setIsExportingPptx(true);
+                    void (async () => {
+                      try {
+                        const [wordmarkDataUrl, batikAssets] = await Promise.all([
+                          loadPuWordmarkDataUrl(),
+                          loadPuBatikAssets(),
+                        ]);
+                        await exportProposalProfilePptx({
+                          ...pdfPreviewInput,
+                          wordmarkDataUrl,
+                          batikAssets,
+                        });
+                      } finally {
+                        setIsExportingPptx(false);
+                      }
+                    })();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 border border-orange-300/40 text-white cursor-pointer disabled:cursor-wait whitespace-nowrap"
+                  title="Unduh Profil Usulan dalam format PowerPoint (.pptx) lengkap dengan Detail Status RC"
+                >
+                  <Presentation className="w-3.5 h-3.5 text-amber-200" />
+                  <span>{isExportingPptx ? 'Menyusun PPT...' : 'Unduh PPTX'}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     setShowDetailedRc(true);
                     window.setTimeout(() => {
@@ -1650,66 +1835,185 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Card 1: Gambaran Umum */}
             <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="flex items-center gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                <Target className="w-4 h-4 text-[#E89611] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-white">Gambaran Umum</h2>
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Target className="w-4 h-4 text-[#E89611] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    Gambaran Umum
+                  </h2>
+                </div>
+                {allowManageCurrent && onSaveProposal && !isEditingGambaran && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGambaranDraft(
+                        gambaranDraft.trim() ? gambaranDraft : resolveGambaranUmumText(details)
+                      );
+                      setIsEditingGambaran(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
+                    title="Edit Gambaran Umum"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
-              <div className="p-4 text-xs text-slate-700 leading-relaxed space-y-2">
-                <p className="text-slate-600">Informasi umum pelaksanaan kegiatan:</p>
-                <ul className="list-disc pl-4 space-y-1.5">
-                  <li>
-                    <span className="font-semibold text-slate-800">Latar belakang: </span>
-                    <span>{details.latarBelakang}</span>
-                  </li>
-                  <li>
-                    <span className="font-semibold text-slate-800">Dasar penugasan: </span>
-                    <span>{details.dasarPenugasan}</span>
-                  </li>
-                </ul>
+              <div className="p-4 flex-1 flex flex-col">
+                {isEditingGambaran && allowManageCurrent && (
+                  <InlineFormattedParagraphEditor
+                    value={gambaranDraft}
+                    onChange={setGambaranDraft}
+                    onSave={handleSaveGambaranUmum}
+                    onCancel={() => {
+                      setGambaranDraft(resolveGambaranUmumText(details));
+                      setIsEditingGambaran(false);
+                    }}
+                    ariaLabel="Paragraf Gambaran Umum"
+                    placeholder="Tulis gambaran umum... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
+                  />
+                )}
+                <div
+                  className={`text-xs text-slate-700 leading-relaxed ${
+                    isEditingGambaran && allowManageCurrent ? 'hidden print:block' : ''
+                  }`}
+                >
+                  {(gambaranDraft.trim() || resolveGambaranUmumText(details)).trim() ? (
+                    renderInlineFormattedText(
+                      gambaranDraft.trim() ? gambaranDraft : resolveGambaranUmumText(details)
+                    )
+                  ) : (
+                    <span className="text-slate-400 italic">Belum ada gambaran umum.</span>
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Card 2: Urgensi Strategis */}
             <div className="lg:col-span-4 bg-white border border-[#C7D3E8] rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="flex items-center gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                <AlertTriangle className="w-4 h-4 text-[#E89611] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-white">
-                  Urgensi Strategis
-                </h2>
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-[#E89611] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    Urgensi Strategis
+                  </h2>
+                </div>
+                {allowManageCurrent && onSaveProposal && !isEditingUrgensi && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUrgensiDraft(
+                        urgensiDraft.trim()
+                          ? urgensiDraft
+                          : resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+                      );
+                      setIsEditingUrgensi(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
+                    title="Edit Urgensi Strategis"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
-              <div className="p-4">
-                <ul className="list-disc pl-4 space-y-2 text-xs text-slate-700 leading-relaxed">
-                  <li>
-                    <span className="font-semibold text-slate-800">
-                      Dukungan PN / PKPN / Prioritas:{' '}
-                    </span>
-                    <span>{proposal.prioritasNasional}</span>
-                  </li>
-                  <li>
-                    <span className="font-semibold text-slate-800">Manfaat kegiatan: </span>
-                    <span>{details.manfaatKegiatan}</span>
-                  </li>
-                </ul>
+              <div className="p-4 flex-1 flex flex-col">
+                {isEditingUrgensi && allowManageCurrent && (
+                  <InlineFormattedParagraphEditor
+                    value={urgensiDraft}
+                    onChange={setUrgensiDraft}
+                    onSave={handleSaveUrgensiStrategis}
+                    onCancel={() => {
+                      setUrgensiDraft(
+                        resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+                      );
+                      setIsEditingUrgensi(false);
+                    }}
+                    ariaLabel="Paragraf Urgensi Strategis"
+                    placeholder="Tulis urgensi strategis... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
+                  />
+                )}
+                <div
+                  className={`text-xs text-slate-700 leading-relaxed ${
+                    isEditingUrgensi && allowManageCurrent ? 'hidden print:block' : ''
+                  }`}
+                >
+                  {(
+                    urgensiDraft.trim() ||
+                    resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+                  ).trim() ? (
+                    renderInlineFormattedText(
+                      urgensiDraft.trim()
+                        ? urgensiDraft
+                        : resolveUrgensiStrategisText(details, proposal.prioritasNasional)
+                    )
+                  ) : (
+                    <span className="text-slate-400 italic">Belum ada urgensi strategis.</span>
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Card 3: Lingkup Pekerjaan */}
             <div className="lg:col-span-3 bg-white border border-[#C7D3E8] rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="flex items-center gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                <ListChecks className="w-4 h-4 text-[#E89611] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-white">
-                  Lingkup Pekerjaan
-                </h2>
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ListChecks className="w-4 h-4 text-[#E89611] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    Lingkup Pekerjaan
+                  </h2>
+                </div>
+                {allowManageCurrent && onSaveProposal && !isEditingLingkup && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLingkupParagraphDraft(
+                        lingkupParagraphDraft.trim()
+                          ? lingkupParagraphDraft
+                          : resolveLingkupParagraphText(details)
+                      );
+                      setIsEditingLingkup(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
+                    title="Edit Lingkup Pekerjaan"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
-              <div className="p-4">
-                <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
-                  {details.lingkupPekerjaan.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <Square className="w-3.5 h-3.5 text-[#061459]/70 shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="p-4 flex-1 flex flex-col">
+                {isEditingLingkup && allowManageCurrent && (
+                  <InlineFormattedParagraphEditor
+                    value={lingkupParagraphDraft}
+                    onChange={setLingkupParagraphDraft}
+                    onSave={handleSaveLingkupPekerjaan}
+                    onCancel={() => {
+                      setLingkupParagraphDraft(resolveLingkupParagraphText(details));
+                      setIsEditingLingkup(false);
+                    }}
+                    ariaLabel="Paragraf Lingkup Pekerjaan"
+                    placeholder="Tulis paragraf lingkup pekerjaan... Gunakan **teks** untuk Bold dan *teks* untuk Italic."
+                    rows={6}
+                  />
+                )}
+                <div
+                  className={`text-xs text-slate-700 leading-relaxed ${
+                    isEditingLingkup && allowManageCurrent ? 'hidden print:block' : ''
+                  }`}
+                >
+                  {(lingkupParagraphDraft.trim() || resolveLingkupParagraphText(details)).trim() ? (
+                    renderInlineFormattedText(
+                      lingkupParagraphDraft.trim()
+                        ? lingkupParagraphDraft
+                        : resolveLingkupParagraphText(details)
+                    )
+                  ) : (
+                    <span className="text-slate-400 italic">
+                      Belum ada rincian lingkup pekerjaan.
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1718,113 +2022,188 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Card 4: Kebutuhan Anggaran */}
             <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="flex items-center gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                <Wallet className="w-4 h-4 text-[#E89611] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-white">
-                  Kebutuhan Anggaran
-                </h2>
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Wallet className="w-4 h-4 text-[#E89611] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    Kebutuhan Anggaran
+                  </h2>
+                </div>
+                {allowManageCurrent && onSaveProposal && !isEditingAnggaran && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnggaranParagraphDraft(
+                        anggaranParagraphDraft.trim()
+                          ? anggaranParagraphDraft
+                          : resolveKebutuhanAnggaranText(
+                              {
+                                ...details,
+                                keteranganAnggaran:
+                                  keteranganAnggaranDraft.trim() || details.keteranganAnggaran,
+                              },
+                              formatNumberMiliar(totalPagu),
+                              `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
+                            )
+                      );
+                      setIsEditingAnggaran(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
+                    title="Edit Kebutuhan Anggaran"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
               </div>
               <div className="p-4 text-xs text-slate-700 leading-relaxed flex flex-col justify-center gap-2 flex-1">
-                <p>
-                  Estimasi total kebutuhan anggaran sebesar{' '}
-                  <strong className="font-mono text-[#061459]">
-                    Rp {formatNumberMiliar(totalPagu)} Miliar
-                  </strong>{' '}
-                  {!allowManageCurrent && (
-                    <span className="text-slate-500">
-                      (
-                      {keteranganAnggaranDraft.trim() ||
-                        `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
-                      )
-                    </span>
-                  )}
-                </p>
-                {allowManageCurrent && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor={`ket-anggaran-${proposal.id}`}
-                      className="block text-[11px] font-medium text-slate-500"
-                    >
-                      Keterangan Anggaran (isi manual, mis. APBN Rupiah Murni · TA 2027–2030)
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-400 font-medium" aria-hidden="true">
-                        (
-                      </span>
-                      <input
-                        id={`ket-anggaran-${proposal.id}`}
-                        type="text"
-                        value={keteranganAnggaranDraft}
-                        onChange={(e) => setKeteranganAnggaranDraft(e.target.value)}
-                        onBlur={handleSaveKeteranganAnggaran}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSaveKeteranganAnggaran();
-                            (e.currentTarget as HTMLInputElement).blur();
-                          }
-                        }}
-                        placeholder={`${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
-                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-slate-800 bg-[#F8FAFE] border border-[#C7D3E8] rounded-lg focus:outline-none focus:bg-white focus:border-[#0A1D6E] focus:ring-2 focus:ring-[#0A1D6E]/15"
-                      />
-                      <span className="text-slate-400 font-medium" aria-hidden="true">
+                {isEditingAnggaran && allowManageCurrent && (
+                  <InlineFormattedParagraphEditor
+                    value={anggaranParagraphDraft}
+                    onChange={setAnggaranParagraphDraft}
+                    onSave={handleSaveKebutuhanAnggaran}
+                    onCancel={() => {
+                      setAnggaranParagraphDraft(
+                        resolveKebutuhanAnggaranText(
+                          {
+                            ...details,
+                            keteranganAnggaran:
+                              keteranganAnggaranDraft.trim() || details.keteranganAnggaran,
+                          },
+                          formatNumberMiliar(totalPagu),
+                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
                         )
-                      </span>
-                      {keteranganAnggaranDraft.trim() !==
-                        (details.keteranganAnggaran ?? '').trim() && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={handleSaveKeteranganAnggaran}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-[#0A1D6E] hover:bg-[#061459] rounded-lg cursor-pointer shrink-0"
-                        >
-                          <Save className="w-3 h-3" />
-                          <span>Simpan</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                      );
+                      setIsEditingAnggaran(false);
+                    }}
+                    ariaLabel="Paragraf Kebutuhan Anggaran"
+                    placeholder="Contoh: Estimasi total kebutuhan anggaran sebesar **Rp 25,00 Miliar** (APBN Rupiah Murni · TA 2027)"
+                    rows={4}
+                  />
                 )}
+                <div
+                  className={`text-xs text-slate-700 leading-relaxed ${
+                    isEditingAnggaran && allowManageCurrent ? 'hidden print:block' : ''
+                  }`}
+                >
+                  {renderInlineFormattedText(
+                    anggaranParagraphDraft.trim() ||
+                      resolveKebutuhanAnggaranText(
+                        {
+                          ...details,
+                          keteranganAnggaran:
+                            keteranganAnggaranDraft.trim() || details.keteranganAnggaran,
+                        },
+                        formatNumberMiliar(totalPagu),
+                        `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
+                      )
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Card 5: Output & Outcome */}
             <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-2xl overflow-hidden flex flex-col shadow-xs">
-              <div className="flex items-center gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                <PieChart className="w-4 h-4 text-[#E89611] shrink-0" />
-                <h2 className="text-sm sm:text-base font-bold text-white">
-                  Output &amp; Outcome
-                </h2>
-              </div>
-              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed">
-                <div className="space-y-1">
-                  <div className="font-bold text-[#061459]">Output</div>
-                  {details.outputTambahan ? (
-                    <div className="flex items-start gap-1.5">
-                      <span className="text-[#E89611]" aria-hidden="true">❖</span>
-                      <span>{details.outputTambahan}</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-1.5 text-slate-400">
-                      <span aria-hidden="true">❖</span>
-                      <span>—</span>
-                    </div>
-                  )}
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <PieChart className="w-4 h-4 text-[#E89611] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    Output &amp; Outcome
+                  </h2>
                 </div>
+                {allowManageCurrent && onSaveProposal && !isEditingOutputOutcome && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOutputDraft(outputDraft || details.outputTambahan || '');
+                      setOutcomeDraft(outcomeDraft || details.outcomeTambahan || '');
+                      setIsEditingOutputOutcome(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
+                    title="Edit Output & Outcome"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
+              </div>
+              <div className="p-4 flex-1 flex flex-col">
+                {isEditingOutputOutcome && allowManageCurrent && (
+                  <div className="space-y-3 print:hidden">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <InlineFormattedParagraphEditor
+                        label="Output"
+                        value={outputDraft}
+                        onChange={setOutputDraft}
+                        ariaLabel="Paragraf Output"
+                        placeholder="Tulis Output... (**Bold**, *Italic*)"
+                        rows={4}
+                        showActions={false}
+                      />
+                      <InlineFormattedParagraphEditor
+                        label="Outcome"
+                        value={outcomeDraft}
+                        onChange={setOutcomeDraft}
+                        ariaLabel="Paragraf Outcome"
+                        placeholder="Tulis Outcome... (**Bold**, *Italic*)"
+                        rows={4}
+                        showActions={false}
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOutputDraft(details.outputTambahan ?? '');
+                          setOutcomeDraft(details.outcomeTambahan ?? '');
+                          setIsEditingOutputOutcome(false);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveOutputOutcome}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer"
+                      >
+                        <Save className="w-3 h-3" />
+                        <span>Simpan</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                <div className="space-y-1">
-                  <div className="font-bold text-[#061459]">Outcome</div>
-                  {details.outcomeTambahan ? (
-                    <div className="flex items-start gap-1.5">
-                      <span className="text-[#E89611]" aria-hidden="true">❖</span>
-                      <span>{details.outcomeTambahan}</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-1.5 text-slate-400">
-                      <span aria-hidden="true">❖</span>
-                      <span>—</span>
-                    </div>
-                  )}
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed ${
+                    isEditingOutputOutcome && allowManageCurrent ? 'hidden print:grid' : ''
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="font-bold text-[#061459]">Output</div>
+                    {(outputDraft.trim() || details.outputTambahan?.trim()) ? (
+                      <div className="text-xs text-slate-700 leading-relaxed">
+                        {renderInlineFormattedText(
+                          outputDraft.trim() ? outputDraft : details.outputTambahan || ''
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-slate-400 italic">—</div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="font-bold text-[#061459]">Outcome</div>
+                    {(outcomeDraft.trim() || details.outcomeTambahan?.trim()) ? (
+                      <div className="text-xs text-slate-700 leading-relaxed">
+                        {renderInlineFormattedText(
+                          outcomeDraft.trim() ? outcomeDraft : details.outcomeTambahan || ''
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-slate-400 italic">—</div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
