@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import {
+  deriveReadinessFromRcTable,
   formatRcChecklistSummary,
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
+  syncRcEntryFromReadinessToggle,
 } from '../data/initialProposals';
 import {
   AdditionalRcSection,
@@ -153,6 +155,21 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
     return null;
   }, [section.linkDataRc]);
 
+  const baseReadiness: ReadinessCriteria = section.readiness ?? {
+    dokumenPerencanaan: false,
+    dedRab: false,
+    kesiapanLahan: false,
+    dokumenLingkungan: false,
+    lembagaPengelola: false,
+    ipsda: false,
+  };
+
+  const syncedReadiness = useMemo(
+    () =>
+      deriveReadinessFromRcTable(section.rcDetails, baseReadiness, customItems),
+    [section.rcDetails, section.readiness, customItems]
+  );
+
   const handleToggleFlag = (key: RcDocKey, flag: 'ada' | 'kurang' | 'sesuai') => {
     const current = section.rcDetails[key] ?? { status: '', keterangan: '' };
     const currentFlags = getRcChecklistFlags(current);
@@ -160,16 +177,18 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
       ...currentFlags,
       [flag]: !currentFlags[flag],
     };
+    const nextRcDetails: Record<RcDocKey, typeof current> = {
+      ...section.rcDetails,
+      [key]: {
+        ...current,
+        ...nextFlags,
+        status: formatRcChecklistSummary(nextFlags),
+      },
+    };
     onChange({
       ...section,
-      rcDetails: {
-        ...section.rcDetails,
-        [key]: {
-          ...current,
-          ...nextFlags,
-          status: formatRcChecklistSummary(nextFlags),
-        },
-      },
+      rcDetails: nextRcDetails,
+      readiness: deriveReadinessFromRcTable(nextRcDetails, baseReadiness, customItems),
     });
   };
 
@@ -179,34 +198,40 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
     value: string
   ) => {
     const current = section.rcDetails[key] ?? { status: '', keterangan: '' };
+    const nextRcDetails: Record<RcDocKey, typeof current> = {
+      ...section.rcDetails,
+      [key]: {
+        ...current,
+        [field]: value,
+      },
+    };
     onChange({
       ...section,
-      rcDetails: {
-        ...section.rcDetails,
-        [key]: {
-          ...current,
-          [field]: value,
-        },
-      },
+      rcDetails: nextRcDetails,
+      ...(field === 'customLabel'
+        ? { readiness: deriveReadinessFromRcTable(nextRcDetails, baseReadiness, customItems) }
+        : {}),
     });
   };
 
   const handleCustomFlagToggle = (id: string, flag: 'ada' | 'kurang' | 'sesuai') => {
+    const nextCustom = customItems.map((item) => {
+      if (item.id !== id) return item;
+      const currentFlags = getRcChecklistFlags(item);
+      const nextFlags = {
+        ...currentFlags,
+        [flag]: !currentFlags[flag],
+      };
+      return {
+        ...item,
+        ...nextFlags,
+        status: formatRcChecklistSummary(nextFlags),
+      };
+    });
     onChange({
       ...section,
-      customRcItems: customItems.map((item) => {
-        if (item.id !== id) return item;
-        const currentFlags = getRcChecklistFlags(item);
-        const nextFlags = {
-          ...currentFlags,
-          [flag]: !currentFlags[flag],
-        };
-        return {
-          ...item,
-          ...nextFlags,
-          status: formatRcChecklistSummary(nextFlags),
-        };
-      }),
+      customRcItems: nextCustom,
+      readiness: deriveReadinessFromRcTable(section.rcDetails, baseReadiness, nextCustom),
     });
   };
 
@@ -215,18 +240,24 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
     field: 'namaDokumen' | 'acuanStandar' | 'keterangan',
     value: string
   ) => {
+    const nextCustom = customItems.map((item) =>
+      item.id === id ? { ...item, [field]: value } : item
+    );
     onChange({
       ...section,
-      customRcItems: customItems.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      ),
+      customRcItems: nextCustom,
+      ...(field === 'namaDokumen'
+        ? { readiness: deriveReadinessFromRcTable(section.rcDetails, baseReadiness, nextCustom) }
+        : {}),
     });
   };
 
   const handleDeleteCustom = (id: string) => {
+    const nextCustom = customItems.filter((item) => item.id !== id);
     onChange({
       ...section,
-      customRcItems: customItems.filter((item) => item.id !== id),
+      customRcItems: nextCustom,
+      readiness: deriveReadinessFromRcTable(section.rcDetails, baseReadiness, nextCustom),
     });
   };
 
@@ -246,9 +277,11 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
       status: formatRcChecklistSummary(flags),
       keterangan: newKeterangan.trim().slice(0, 600),
     };
+    const nextCustom = [...customItems, newItem];
     onChange({
       ...section,
-      customRcItems: [...customItems, newItem],
+      customRcItems: nextCustom,
+      readiness: deriveReadinessFromRcTable(section.rcDetails, baseReadiness, nextCustom),
     });
     setNewNama('');
     setNewAcuan('');
@@ -872,15 +905,7 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
             {CORE_READINESS_META.filter(
               (item) => !item.airMinumOnly || sektor === SektorCiptaKarya.AIR_MINUM
             ).map((item) => {
-              const currentReadiness: ReadinessCriteria = section.readiness ?? {
-                dokumenPerencanaan: false,
-                dedRab: false,
-                kesiapanLahan: false,
-                dokumenLingkungan: false,
-                lembagaPengelola: false,
-                ipsda: false,
-              };
-              const checked = Boolean(currentReadiness[item.key]);
+              const checked = Boolean(syncedReadiness[item.key]);
               const content = (
                 <div className="flex items-start gap-2 text-left">
                   {checked ? (
@@ -900,15 +925,28 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const nextChecked = !checked;
+                      const synced = syncRcEntryFromReadinessToggle(
+                        section.rcDetails,
+                        customItems,
+                        item.key,
+                        nextChecked
+                      );
                       onChange({
                         ...section,
-                        readiness: {
-                          ...currentReadiness,
-                          [item.key]: !checked,
-                        },
-                      })
-                    }
+                        rcDetails: synced.rcDetails,
+                        customRcItems: synced.customRcItems,
+                        readiness: deriveReadinessFromRcTable(
+                          synced.rcDetails,
+                          {
+                            ...syncedReadiness,
+                            [item.key]: nextChecked,
+                          },
+                          synced.customRcItems
+                        ),
+                      });
+                    }}
                     className="p-2 rounded-lg bg-white border border-[#C7D3E8] hover:border-[#061459] transition-colors cursor-pointer text-left"
                   >
                     {content}

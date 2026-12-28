@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import {
+  deriveReadinessFromRcTable,
   formatActiveYears,
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
@@ -1384,7 +1385,7 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
     // Kegiatan 1 Cards: Indikator Inti (57%) & Catatan Teknis Balai (43%)
     drawCoreReadinessAndNotesBlock(
       'Kegiatan 1',
-      proposal.readiness,
+      deriveReadinessFromRcTable(rcTable, proposal.readiness, customRcList),
       proposal.catatanTeknis
     );
 
@@ -1615,14 +1616,18 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
 
       drawCoreReadinessAndNotesBlock(
         `Kegiatan ${secIdx + 2}`,
-        sec.readiness ?? {
-          dokumenPerencanaan: false,
-          dedRab: false,
-          kesiapanLahan: false,
-          dokumenLingkungan: false,
-          lembagaPengelola: false,
-          ipsda: false,
-        },
+        deriveReadinessFromRcTable(
+          sec.rcDetails,
+          sec.readiness ?? {
+            dokumenPerencanaan: false,
+            dedRab: false,
+            kesiapanLahan: false,
+            dokumenLingkungan: false,
+            lembagaPengelola: false,
+            ipsda: false,
+          },
+          secCustom
+        ),
         sec.catatanTeknis
       );
     });

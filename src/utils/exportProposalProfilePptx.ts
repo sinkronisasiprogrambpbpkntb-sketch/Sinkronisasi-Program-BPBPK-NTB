@@ -1,5 +1,6 @@
 import PptxGenJS from 'pptxgenjs';
 import {
+  deriveReadinessFromRcTable,
   formatActiveYears,
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
@@ -1607,7 +1608,11 @@ export async function exportProposalProfilePptx(
       Boolean(input.signatories),
       {
         labelPrefix: 'Kegiatan 1',
-        readiness: proposal.readiness,
+        readiness: deriveReadinessFromRcTable(
+          details.rcDetails ?? {},
+          proposal.readiness,
+          details.customRcItems
+        ),
         catatanTeknis: proposal.catatanTeknis,
       }
     );
@@ -1681,14 +1686,18 @@ export async function exportProposalProfilePptx(
         false,
         {
           labelPrefix: `Kegiatan ${secIdx + 2}`,
-          readiness: sec.readiness ?? {
-            dokumenPerencanaan: false,
-            dedRab: false,
-            kesiapanLahan: false,
-            dokumenLingkungan: false,
-            lembagaPengelola: false,
-            ipsda: false,
-          },
+          readiness: deriveReadinessFromRcTable(
+            sec.rcDetails,
+            sec.readiness ?? {
+              dokumenPerencanaan: false,
+              dedRab: false,
+              kesiapanLahan: false,
+              dokumenLingkungan: false,
+              lembagaPengelola: false,
+              ipsda: false,
+            },
+            secCustom
+          ),
           catatanTeknis: sec.catatanTeknis,
         }
       );

@@ -26,6 +26,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  deriveReadinessFromRcTable,
   formatActiveYears,
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
@@ -1184,7 +1185,12 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                           (item) =>
                             !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
                         ).map((item) => {
-                          const checked = Boolean(proposal.readiness[item.key]);
+                          const syncedPrimary = deriveReadinessFromRcTable(
+                            rcTable,
+                            proposal.readiness,
+                            customRcItems
+                          );
+                          const checked = Boolean(syncedPrimary[item.key]);
                           return (
                             <div
                               key={`sheet-core-${item.key}`}
@@ -1445,7 +1451,19 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                   !item.airMinumOnly ||
                                   proposal.sektor === SektorCiptaKarya.AIR_MINUM
                               ).map((item) => {
-                                const checked = Boolean(sec.readiness?.[item.key]);
+                                const syncedSec = deriveReadinessFromRcTable(
+                                  sec.rcDetails,
+                                  sec.readiness ?? {
+                                    dokumenPerencanaan: false,
+                                    dedRab: false,
+                                    kesiapanLahan: false,
+                                    dokumenLingkungan: false,
+                                    lembagaPengelola: false,
+                                    ipsda: false,
+                                  },
+                                  secCustom
+                                );
+                                const checked = Boolean(syncedSec[item.key]);
                                 return (
                                   <div
                                     key={`sheet-sec-${sec.id}-core-${item.key}`}

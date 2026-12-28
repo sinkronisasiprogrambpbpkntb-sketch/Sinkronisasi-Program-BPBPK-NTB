@@ -78,6 +78,7 @@ import {
   getTotalPaguUsulan,
   KEMENPU_RC_ROWS,
   resolveProposalTemplateDetails,
+  syncRcEntryFromReadinessToggle,
   tryParseNumberFlexible,
 } from '../data/initialProposals';
 import {
@@ -799,6 +800,11 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     sesuai: standardRcSummary.sesuai + customRcSummary.sesuai,
     total: KEMENPU_RC_ROWS.length + customRcDraft.length,
   };
+  const syncedPrimaryReadiness = deriveReadinessFromRcTable(
+    rcTableDraft,
+    proposal.readiness,
+    customRcDraft
+  );
   const safeRcLinkHref = getSafeRcExternalUrl(linkDataRcDraft);
   const totalPagu = getTotalPaguUsulan(proposal.pagu);
   const resolvedInfo = resolvedPlaces[proposal.locationQuery];
@@ -851,7 +857,11 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         keterangan: (item.keterangan ?? '').trim().slice(0, 600),
       };
     });
-    const nextReadiness = deriveReadinessFromRcTable(mergedRcDetails, proposal.readiness);
+    const nextReadiness = deriveReadinessFromRcTable(
+      mergedRcDetails,
+      proposal.readiness,
+      mergedCustomRcItems
+    );
 
     const nextTemplateDetails: ProposalTemplateDetails = {
       ...(proposal.templateDetails ?? {}),
@@ -1068,6 +1078,39 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         },
       };
     });
+  };
+
+  const handleToggleCoreReadinessSynced = (key: keyof ReadinessCriteria) => {
+    if (!allowManageCurrent) return;
+    const nextChecked = !syncedPrimaryReadiness[key];
+    const synced = syncRcEntryFromReadinessToggle(
+      rcTableDraft,
+      customRcDraft,
+      key,
+      nextChecked
+    );
+    setRcTableDraft(synced.rcDetails);
+    setCustomRcDraft(synced.customRcItems);
+    if (onSaveProposal) {
+      const updated = buildUpdatedProposalFromPreview({
+        rcDetails: synced.rcDetails,
+        customRcItems: synced.customRcItems,
+      });
+      const finalReadiness = deriveReadinessFromRcTable(
+        synced.rcDetails,
+        {
+          ...proposal.readiness,
+          [key]: nextChecked,
+        },
+        synced.customRcItems
+      );
+      onSaveProposal({
+        ...updated,
+        readiness: finalReadiness,
+      });
+    } else {
+      onToggleReadiness(proposal.id, key);
+    }
   };
 
   const handleAddCustomRcItem = (e: React.FormEvent) => {
@@ -1352,7 +1395,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       );
       const coreItemsHtml = visibleCore
         .map((item) => {
-          const checked = Boolean(proposal.readiness[item.key]);
+          const checked = Boolean(syncedPrimaryReadiness[item.key]);
           const lbl = item.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           const dsc = item.desc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           return `<div style="display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border:1px solid #C7D3E8;border-radius:8px;background:#fff;">
@@ -1473,14 +1516,18 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
               const secVisibleCore = CORE_READINESS_META.filter(
                 (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
               );
-              const secReadiness = sec.readiness ?? {
-                dokumenPerencanaan: false,
-                dedRab: false,
-                kesiapanLahan: false,
-                dokumenLingkungan: false,
-                lembagaPengelola: false,
-                ipsda: false,
-              };
+              const secReadiness = deriveReadinessFromRcTable(
+                sec.rcDetails,
+                sec.readiness ?? {
+                  dokumenPerencanaan: false,
+                  dedRab: false,
+                  kesiapanLahan: false,
+                  dokumenLingkungan: false,
+                  lembagaPengelola: false,
+                  ipsda: false,
+                },
+                sec.customRcItems
+              );
               const secCoreItemsHtml = secVisibleCore
                 .map((item) => {
                   const checked = Boolean(secReadiness[item.key]);
@@ -3389,7 +3436,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                         (item) =>
                           !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
                       ).map((item) => {
-                        const checked = Boolean(proposal.readiness[item.key]);
+                        const checked = Boolean(syncedPrimaryReadiness[item.key]);
                         const content = (
                           <div className="flex items-start gap-2 text-left">
                             {checked ? (
@@ -3411,7 +3458,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                             <button
                               key={item.key}
                               type="button"
-                              onClick={() => onToggleReadiness(proposal.id, item.key)}
+                              onClick={() => handleToggleCoreReadinessSynced(item.key)}
                               className="p-2 rounded-lg bg-white border border-[#C7D3E8] hover:border-[#061459] transition-colors cursor-pointer text-left"
                             >
                               {content}
