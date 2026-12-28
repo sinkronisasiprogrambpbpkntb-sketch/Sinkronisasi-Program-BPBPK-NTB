@@ -524,6 +524,37 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     loadInitialProfilSignatories
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastHydratedProposalIdRef = useRef<string | null>(null);
+  const lastSavedRcSnapshotRef = useRef<string>('');
+  const isSelfSavingRef = useRef<boolean>(false);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const pendingAutoSaveFnRef = useRef<(() => void) | null>(null);
+  const buildLatestSaveRef = useRef<(() => UsulanProgram | null)>(() => null);
+
+  const serializeRcSnapshot = (params: {
+    id: string;
+    rc: string;
+    namaKegiatanUtama: string;
+    statusManual: string;
+    pembahasan: string;
+    linkDataRc: string;
+    rcTable: Record<RcDocKey, RcDocumentEntry>;
+    customRc: CustomRcDocumentEntry[];
+    additionalRc: AdditionalRcSection[];
+    catatanTeknis: string;
+  }): string =>
+    JSON.stringify({
+      id: params.id,
+      rc: params.rc,
+      namaKegiatanUtama: params.namaKegiatanUtama,
+      statusManual: params.statusManual,
+      pembahasan: params.pembahasan,
+      linkDataRc: params.linkDataRc,
+      rcTable: params.rcTable,
+      customRc: params.customRc,
+      additionalRc: params.additionalRc,
+      catatanTeknis: params.catatanTeknis,
+    });
 
   useEffect(() => {
     void loadPuWordmarkDataUrl();
@@ -546,6 +577,15 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
 
   useEffect(() => {
     if (!proposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current?.();
+      pendingAutoSaveFnRef.current = null;
+      lastHydratedProposalIdRef.current = null;
+      lastSavedRcSnapshotRef.current = '';
+      isSelfSavingRef.current = false;
       setShowDetailedRc(false);
       setCustomRcDraft([]);
       setAdditionalRcDraft([]);
@@ -568,18 +608,47 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       setCatatanTeknisDraft('');
       return;
     }
+
+    // Skip clobbering active typing/cursor when the update came from our own save
+    if (
+      lastHydratedProposalIdRef.current === proposal.id &&
+      isSelfSavingRef.current
+    ) {
+      isSelfSavingRef.current = false;
+      return;
+    }
+
+    // Flush any pending auto-save before switching to a different proposal
+    if (
+      lastHydratedProposalIdRef.current &&
+      lastHydratedProposalIdRef.current !== proposal.id
+    ) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current?.();
+      pendingAutoSaveFnRef.current = null;
+    }
+
     const resolved = resolveProposalTemplateDetails(proposal);
     const initialTotalPagu = getTotalPaguUsulan(proposal.pagu);
     const initialFallbackMeta = `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`;
-    setRcDraft(
-      String(getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage)
+    const initialRc = String(
+      getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage
     );
+    const initialAdditionalRc = resolved.additionalRcTables ?? [];
+    const initialNamaKegiatanUtama = resolved.namaKegiatanUtama ?? '';
+    const initialPembahasan = String(resolved.jumlahPembahasanBpbpk ?? 0);
+    const initialCatatanTeknis = proposal.catatanTeknis ?? '';
+
+    setRcDraft(initialRc);
     setRcTableDraft(resolved.rcDetails);
     setCustomRcDraft(resolved.customRcItems);
-    setAdditionalRcDraft(resolved.additionalRcTables ?? []);
-    setNamaKegiatanUtamaDraft(resolved.namaKegiatanUtama ?? '');
+    setAdditionalRcDraft(initialAdditionalRc);
+    setNamaKegiatanUtamaDraft(initialNamaKegiatanUtama);
     setStatusManualDraft(resolved.statusManual);
-    setPembahasanDraft(String(resolved.jumlahPembahasanBpbpk ?? 0));
+    setPembahasanDraft(initialPembahasan);
     setLinkDataRcDraft(resolved.linkDataRc);
     setKeteranganAnggaranDraft(resolved.keteranganAnggaran ?? '');
     setGambaranDraft(resolveGambaranUmumText(resolved));
@@ -599,10 +668,24 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setOutputDraft(resolved.outputTambahan ?? '');
     setOutcomeDraft(resolved.outcomeTambahan ?? '');
     setIsEditingOutputOutcome(false);
-    setCatatanTeknisDraft(proposal.catatanTeknis ?? '');
+    setCatatanTeknisDraft(initialCatatanTeknis);
     setImageDraftUrl(resolved.lokasiGambarUrl);
     setLocationMediaTab(resolved.lokasiGambarUrl ? 'image' : 'map');
     setUploadAlert(null);
+
+    lastHydratedProposalIdRef.current = proposal.id;
+    lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+      id: proposal.id,
+      rc: initialRc,
+      namaKegiatanUtama: initialNamaKegiatanUtama,
+      statusManual: resolved.statusManual,
+      pembahasan: initialPembahasan,
+      linkDataRc: resolved.linkDataRc,
+      rcTable: resolved.rcDetails,
+      customRc: resolved.customRcItems,
+      additionalRc: initialAdditionalRc,
+      catatanTeknis: initialCatatanTeknis,
+    });
   }, [proposal?.id, proposal]);
 
   useEffect(() => {
@@ -771,6 +854,99 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     return buildProposalProfileShareUrl(proposal.id, { preferSharedHost, format: 'pdf' });
   }, [proposal, isTemplateDemo, preferSharedHost]);
 
+  const currentRcSnapshot = useMemo(() => {
+    if (!proposal) return '';
+    return serializeRcSnapshot({
+      id: proposal.id,
+      rc: rcDraft,
+      namaKegiatanUtama: namaKegiatanUtamaDraft,
+      statusManual: statusManualDraft,
+      pembahasan: pembahasanDraft,
+      linkDataRc: linkDataRcDraft,
+      rcTable: rcTableDraft,
+      customRc: customRcDraft,
+      additionalRc: additionalRcDraft,
+      catatanTeknis: catatanTeknisDraft,
+    });
+  }, [
+    proposal?.id,
+    rcDraft,
+    namaKegiatanUtamaDraft,
+    statusManualDraft,
+    pembahasanDraft,
+    linkDataRcDraft,
+    rcTableDraft,
+    customRcDraft,
+    additionalRcDraft,
+    catatanTeknisDraft,
+  ]);
+
+  const canAutoSaveRc = Boolean(
+    proposal &&
+      !isTemplateDemo &&
+      canEdit &&
+      !proposal.isLocked &&
+      (canManageProposal ? canManageProposal(proposal) : true) &&
+      onSaveProposal
+  );
+
+  useEffect(() => {
+    if (
+      !canAutoSaveRc ||
+      !proposal ||
+      !onSaveProposal ||
+      lastHydratedProposalIdRef.current !== proposal.id
+    ) {
+      return;
+    }
+    if (currentRcSnapshot === lastSavedRcSnapshotRef.current) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
+      return;
+    }
+
+    const snapshotToSave = currentRcSnapshot;
+    const runAutoSave = () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
+      const updated = buildLatestSaveRef.current();
+      if (!updated) return;
+      lastSavedRcSnapshotRef.current = snapshotToSave;
+      isSelfSavingRef.current = true;
+      onSaveProposal(updated);
+    };
+
+    pendingAutoSaveFnRef.current = runAutoSave;
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(runAutoSave, 600);
+
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
+  }, [currentRcSnapshot, canAutoSaveRc, proposal?.id, onSaveProposal]);
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current?.();
+      pendingAutoSaveFnRef.current = null;
+    };
+  }, []);
+
   if (!proposal || !pdfPreviewInput) return null;
 
   const details = resolveProposalTemplateDetails(proposal);
@@ -914,9 +1090,21 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     };
   };
 
+  buildLatestSaveRef.current = () => {
+    if (!allowManageCurrent || !proposal) return null;
+    return buildUpdatedProposalFromPreview();
+  };
+
   const handleCommitInlinePreviewSave = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    pendingAutoSaveFnRef.current = null;
     const updated = buildUpdatedProposalFromPreview();
+    lastSavedRcSnapshotRef.current = currentRcSnapshot;
+    isSelfSavingRef.current = true;
     onSaveProposal(updated);
     triggerRcSaveNotice('Perubahan Detail Status RC & Isian Baru berhasil disimpan.');
   };
@@ -1019,7 +1207,25 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextList = [...additionalRcDraft, newSection];
     setAdditionalRcDraft(nextList);
     if (onSaveProposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
+      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+        id: proposal.id,
+        rc: rcDraft,
+        namaKegiatanUtama: namaKegiatanUtamaDraft,
+        statusManual: statusManualDraft,
+        pembahasan: pembahasanDraft,
+        linkDataRc: linkDataRcDraft,
+        rcTable: rcTableDraft,
+        customRc: customRcDraft,
+        additionalRc: nextList,
+        catatanTeknis: catatanTeknisDraft,
+      });
+      isSelfSavingRef.current = true;
       onSaveProposal(updated);
     }
     triggerRcSaveNotice(
@@ -1039,7 +1245,25 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextList = additionalRcDraft.filter((sec) => sec.id !== sectionId);
     setAdditionalRcDraft(nextList);
     if (onSaveProposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
+      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+        id: proposal.id,
+        rc: rcDraft,
+        namaKegiatanUtama: namaKegiatanUtamaDraft,
+        statusManual: statusManualDraft,
+        pembahasan: pembahasanDraft,
+        linkDataRc: linkDataRcDraft,
+        rcTable: rcTableDraft,
+        customRc: customRcDraft,
+        additionalRc: nextList,
+        catatanTeknis: catatanTeknisDraft,
+      });
+      isSelfSavingRef.current = true;
       onSaveProposal(updated);
     }
     triggerRcSaveNotice(
@@ -1092,6 +1316,11 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setRcTableDraft(synced.rcDetails);
     setCustomRcDraft(synced.customRcItems);
     if (onSaveProposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
       const updated = buildUpdatedProposalFromPreview({
         rcDetails: synced.rcDetails,
         customRcItems: synced.customRcItems,
@@ -1104,6 +1333,19 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         },
         synced.customRcItems
       );
+      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+        id: proposal.id,
+        rc: rcDraft,
+        namaKegiatanUtama: namaKegiatanUtamaDraft,
+        statusManual: statusManualDraft,
+        pembahasan: pembahasanDraft,
+        linkDataRc: linkDataRcDraft,
+        rcTable: synced.rcDetails,
+        customRc: synced.customRcItems,
+        additionalRc: additionalRcDraft,
+        catatanTeknis: catatanTeknisDraft,
+      });
+      isSelfSavingRef.current = true;
       onSaveProposal({
         ...updated,
         readiness: finalReadiness,
@@ -1146,6 +1388,24 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setShowNewRcForm(false);
 
     if (onSaveProposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
+      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+        id: proposal.id,
+        rc: rcDraft,
+        namaKegiatanUtama: namaKegiatanUtamaDraft,
+        statusManual: statusManualDraft,
+        pembahasan: pembahasanDraft,
+        linkDataRc: linkDataRcDraft,
+        rcTable: rcTableDraft,
+        customRc: nextCustomList,
+        additionalRc: additionalRcDraft,
+        catatanTeknis: catatanTeknisDraft,
+      });
+      isSelfSavingRef.current = true;
       onSaveProposal(buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }));
       triggerRcSaveNotice(`Dokumen "${cleanName}" ditambahkan & disimpan.`);
     } else {
@@ -1189,6 +1449,24 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     const nextCustomList = customRcDraft.filter((item) => item.id !== id);
     setCustomRcDraft(nextCustomList);
     if (onSaveProposal) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveFnRef.current = null;
+      lastSavedRcSnapshotRef.current = serializeRcSnapshot({
+        id: proposal.id,
+        rc: rcDraft,
+        namaKegiatanUtama: namaKegiatanUtamaDraft,
+        statusManual: statusManualDraft,
+        pembahasan: pembahasanDraft,
+        linkDataRc: linkDataRcDraft,
+        rcTable: rcTableDraft,
+        customRc: nextCustomList,
+        additionalRc: additionalRcDraft,
+        catatanTeknis: catatanTeknisDraft,
+      });
+      isSelfSavingRef.current = true;
       onSaveProposal(buildUpdatedProposalFromPreview({ customRcItems: nextCustomList }));
       triggerRcSaveNotice('Isian dokumen RC tambahan dihapus & disimpan.');
     }
@@ -3513,7 +3791,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     {allowManageCurrent && onSaveProposal && (
                       <div className="pt-2 border-t border-[#D7E0F0] flex flex-wrap items-center justify-between gap-2 print:hidden">
                         <span className="text-[11px] text-slate-500">
-                          Simpan seluruh perubahan status, metadata, isian baru &amp; catatan RC.
+                          Perubahan Detail RC tersimpan otomatis.
                         </span>
                         <button
                           type="button"
@@ -3540,6 +3818,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                         canEdit={allowManageCurrent}
                         onChange={handleUpdateAdditionalRcSection}
                         onDelete={handleDeleteAdditionalRcSection}
+                        onSave={onSaveProposal ? handleCommitInlinePreviewSave : undefined}
                       />
                     ))}
 

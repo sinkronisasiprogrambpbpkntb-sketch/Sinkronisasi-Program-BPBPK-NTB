@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Circle, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
 import {
   deriveReadinessFromRcTable,
   formatRcChecklistSummary,
@@ -63,6 +63,7 @@ interface AdditionalRcSectionCardProps {
   canEdit: boolean;
   onChange: (updated: AdditionalRcSection) => void;
   onDelete: (sectionId: string) => void;
+  onSave?: () => void;
 }
 
 function getRowStatusMeta(flags: {
@@ -106,6 +107,7 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
   canEdit,
   onChange,
   onDelete,
+  onSave,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showAddCustom, setShowAddCustom] = useState(false);
@@ -999,6 +1001,22 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
               </p>
             )}
           </div>
+
+          {canEdit && onSave && (
+            <div className="pt-2 border-t border-[#D7E0F0] flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <span className="text-[11px] text-slate-500">
+                Perubahan Detail RC tersimpan otomatis.
+              </span>
+              <button
+                type="button"
+                onClick={onSave}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap ml-auto"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Perubahan Detail RC</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
