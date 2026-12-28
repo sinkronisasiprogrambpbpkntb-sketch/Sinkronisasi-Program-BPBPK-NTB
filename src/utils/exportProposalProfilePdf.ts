@@ -1265,7 +1265,7 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
         sec.namaKegiatan || `Usulan Kegiatan ${secIdx + 2}`
       }`;
       const secBadge = `${KEMENPU_RC_ROWS.length + secCustom.length} Dokumen${
-        sec.skorRc !== undefined ? ` | Skor RC: ${sec.skorRc}%` : ''
+        sec.skorRc !== undefined ? ` | Skor RC: ${String(sec.skorRc).replace('.', ',')}%` : ''
       }`;
 
       const sectionRows = [

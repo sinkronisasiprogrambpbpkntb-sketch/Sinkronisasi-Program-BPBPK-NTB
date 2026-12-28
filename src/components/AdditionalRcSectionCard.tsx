@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import {
   formatRcChecklistSummary,
@@ -48,6 +48,11 @@ function getRowStatusMeta(flags: {
   };
 }
 
+function formatScoreComma(value?: number): string {
+  if (value === undefined || !Number.isFinite(value)) return '';
+  return String(Number(value.toFixed(2))).replace('.', ',');
+}
+
 export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = ({
   section,
   sectionNumber,
@@ -64,6 +69,14 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
   const [newSesuai, setNewSesuai] = useState(false);
   const [newKeterangan, setNewKeterangan] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [scoreDraft, setScoreDraft] = useState<string>(() => formatScoreComma(section.skorRc));
+  const [isScoreFocused, setIsScoreFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isScoreFocused) {
+      setScoreDraft(formatScoreComma(section.skorRc));
+    }
+  }, [section.id, section.skorRc, isScoreFocused]);
 
   const customItems = section.customRcItems ?? [];
 
@@ -203,17 +216,49 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
   };
 
   const handleScoreChange = (raw: string) => {
-    const cleaned = raw.trim().replace(',', '.');
-    if (cleaned === '') {
+    // Allow digits with comma (or dot converted to comma) for Indonesian decimal input
+    const sanitized = raw.replace(/\./g, ',').replace(/[^0-9,]/g, '');
+    const parts = sanitized.split(',');
+    const normalized =
+      parts.length > 1 ? `${parts[0]},${parts.slice(1).join('').slice(0, 2)}` : parts[0];
+
+    setScoreDraft(normalized);
+
+    if (normalized === '' || normalized === ',') {
       onChange({ ...section, skorRc: undefined });
+      return;
+    }
+    const numericCandidate = normalized.endsWith(',')
+      ? normalized.slice(0, -1)
+      : normalized.replace(',', '.');
+    const num = Number(numericCandidate);
+    if (Number.isFinite(num)) {
+      onChange({
+        ...section,
+        skorRc: Math.min(100, Math.max(0, Number(num.toFixed(2)))),
+      });
+    }
+  };
+
+  const handleScoreBlur = () => {
+    setIsScoreFocused(false);
+    const cleaned = scoreDraft.trim().replace(',', '.');
+    if (cleaned === '' || cleaned === '.') {
+      setScoreDraft('');
+      if (section.skorRc !== undefined) {
+        onChange({ ...section, skorRc: undefined });
+      }
       return;
     }
     const num = Number(cleaned);
     if (Number.isFinite(num)) {
-      onChange({
-        ...section,
-        skorRc: Math.min(100, Math.max(0, Number(num.toFixed(1)))),
-      });
+      const clamped = Math.min(100, Math.max(0, Number(num.toFixed(2))));
+      setScoreDraft(formatScoreComma(clamped));
+      if (clamped !== section.skorRc) {
+        onChange({ ...section, skorRc: clamped });
+      }
+    } else {
+      setScoreDraft(formatScoreComma(section.skorRc));
     }
   };
 
@@ -251,11 +296,13 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
               <input
                 type="text"
                 inputMode="decimal"
-                value={section.skorRc !== undefined ? String(section.skorRc) : ''}
+                value={scoreDraft}
+                onFocus={() => setIsScoreFocused(true)}
                 onChange={(e) => handleScoreChange(e.target.value)}
-                placeholder="—"
+                onBlur={handleScoreBlur}
+                placeholder="0,0"
                 aria-label={`Skor RC Kegiatan ${sectionNumber}`}
-                className="w-12 px-1 py-0.5 text-center font-mono font-bold text-[#051044] bg-white rounded text-[11px] focus:outline-none print:hidden"
+                className="w-14 px-1.5 py-0.5 text-center font-mono font-bold text-[#051044] bg-white rounded text-[11px] focus:outline-none print:hidden"
               />
             ) : null}
             <span
@@ -263,7 +310,7 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
                 canEdit ? 'hidden print:inline' : ''
               }`}
             >
-              {section.skorRc !== undefined ? `${section.skorRc}%` : '—'}
+              {section.skorRc !== undefined ? `${formatScoreComma(section.skorRc)}%` : '—'}
             </span>
             {canEdit && <span className="text-[#FDE68A] font-bold print:hidden">%</span>}
           </div>

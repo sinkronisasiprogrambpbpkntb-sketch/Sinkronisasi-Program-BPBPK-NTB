@@ -1713,7 +1713,7 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
                   ? sec.namaKegiatan.trim()
                   : `Usulan Kegiatan ${secIdx + 2}`,
               ...(typeof sec.skorRc === 'number' && Number.isFinite(sec.skorRc)
-                ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(1)))) }
+                ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(2)))) }
                 : {}),
               statusManual: typeof sec.statusManual === 'string' ? sec.statusManual.trim() : '',
               jumlahPembahasanBpbpk:

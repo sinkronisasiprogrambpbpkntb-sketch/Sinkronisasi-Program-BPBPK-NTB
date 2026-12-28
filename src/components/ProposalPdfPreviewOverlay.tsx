@@ -1154,7 +1154,9 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                           </h4>
                           <span className="text-[11px] font-mono font-bold text-[#FDE68A]">
                             {totalSecDocs} Dokumen
-                            {sec.skorRc !== undefined ? ` | Skor RC: ${sec.skorRc}%` : ''}
+                            {sec.skorRc !== undefined
+                              ? ` | Skor RC: ${String(sec.skorRc).replace('.', ',')}%`
+                              : ''}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 bg-white border-b border-[#C7D3E8]">

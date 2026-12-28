@@ -1272,7 +1272,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                 </div>
               </div>`;
               return `<div class="card" style="margin-top:14px;">
-                <div class="card-title">Detail Status RC — Kegiatan ${idx + 2}: ${safeTitle}${sec.skorRc !== undefined ? ` (Skor: ${sec.skorRc}%)` : ''}</div>
+                <div class="card-title">Detail Status RC — Kegiatan ${idx + 2}: ${safeTitle}${sec.skorRc !== undefined ? ` (Skor: ${String(sec.skorRc).replace('.', ',')}%)` : ''}</div>
                 <div class="card-body">
                   ${secSummaryHtml}
                   <table>
