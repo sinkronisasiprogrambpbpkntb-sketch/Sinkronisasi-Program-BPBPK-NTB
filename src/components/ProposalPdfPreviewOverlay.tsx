@@ -89,7 +89,7 @@ const CORE_READINESS_PREVIEW_META: Array<{
   },
   {
     key: 'lembagaPengelola',
-    label: 'Komitmen Pemda / Kesiapan Lembaga Pengelola',
+    label: 'Kesiapan Lembaga Pengelola',
     desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
   },
   {
