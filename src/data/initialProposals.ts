@@ -1732,6 +1732,26 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
               linkDataRc: typeof sec.linkDataRc === 'string' ? sec.linkDataRc.trim() : '',
               rcDetails: secRc,
               customRcItems: cleanCustom,
+              readiness:
+                sec.readiness && typeof sec.readiness === 'object'
+                  ? {
+                      dokumenPerencanaan: Boolean(sec.readiness.dokumenPerencanaan),
+                      dedRab: Boolean(sec.readiness.dedRab),
+                      kesiapanLahan: Boolean(sec.readiness.kesiapanLahan),
+                      dokumenLingkungan: Boolean(sec.readiness.dokumenLingkungan),
+                      lembagaPengelola: Boolean(sec.readiness.lembagaPengelola),
+                      ipsda: Boolean(sec.readiness.ipsda),
+                    }
+                  : {
+                      dokumenPerencanaan: false,
+                      dedRab: false,
+                      kesiapanLahan: false,
+                      dokumenLingkungan: false,
+                      lembagaPengelola: false,
+                      ipsda: false,
+                    },
+              catatanTeknis:
+                typeof sec.catatanTeknis === 'string' ? sec.catatanTeknis : '',
             };
           })
       : [],

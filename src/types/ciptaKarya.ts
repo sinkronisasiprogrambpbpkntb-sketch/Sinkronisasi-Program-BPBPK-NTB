@@ -100,6 +100,8 @@ export interface AdditionalRcSection {
   linkDataRc?: string;
   rcDetails: Record<RcDocKey, RcDocumentEntry>;
   customRcItems?: CustomRcDocumentEntry[];
+  readiness?: ReadinessCriteria;
+  catatanTeknis?: string;
 }
 
 export interface ProposalTemplateDetails {

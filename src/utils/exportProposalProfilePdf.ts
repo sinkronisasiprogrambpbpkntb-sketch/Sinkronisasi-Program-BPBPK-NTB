@@ -1274,16 +1274,119 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
         align: 'center',
       });
 
-      // Keterangan Lengkap
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.4);
-      doc.setTextColor(...SLATE_700);
-      ketLines.forEach((l, i) => {
-        doc.text(l, dTblX + dividers[6] + 2.2, cursorY + 4.2 + i * 3.0);
-      });
+      // Keterangan Lengkap (supports Bold, Italic, and numbered lines)
+      drawFormattedParagraph(
+        row.keterangan || 'Belum ada keterangan tambahan.',
+        dTblX + dividers[6] + 2.2,
+        cursorY + 4.2,
+        colKetDetailW - 4.4,
+        cursorY + rowH - 1.2,
+        6.4,
+        3.0,
+        SLATE_700
+      );
 
       cursorY += rowH;
     });
+
+    // Reusable helper: Indikator Inti (57%) & Catatan Teknis Balai (43%)
+    const drawCoreReadinessAndNotesBlock = (
+      labelSuffix: string,
+      readiness: ReadinessCriteria,
+      catatanTeknis?: string
+    ) => {
+      const bottomCardsH = 38;
+      const bottomGapY = 3.0;
+      if (cursorY + bottomGapY + bottomCardsH > tableMaxY) {
+        drawDetailPageHeader(true);
+        cursorY = 22.2;
+      } else {
+        cursorY += bottomGapY;
+      }
+
+      const leftCardW = contentWidth * 0.57;
+      const rightCardW = contentWidth - leftCardW - gap;
+      const rightCardX = marginX + leftCardW + gap;
+
+      const visibleCoreReadiness = CORE_READINESS_PDF_META.filter(
+        (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+      );
+
+      drawCardFrame(
+        doc,
+        marginX,
+        cursorY,
+        leftCardW,
+        bottomCardsH,
+        `${visibleCoreReadiness.length} Indikator Inti Readiness Criteria (RC) - ${labelSuffix}`
+      );
+
+      const indCols = 2;
+      const indCardGap = 2.5;
+      const indBoxW = (leftCardW - 7 - indCardGap) / indCols;
+      const indBoxH = 8.0;
+      visibleCoreReadiness.forEach((item, idx) => {
+        const colIdx = idx % indCols;
+        const rowIdx = Math.floor(idx / indCols);
+        const ix = marginX + 3.5 + colIdx * (indBoxW + indCardGap);
+        const iy = cursorY + 9.8 + rowIdx * (indBoxH + 1.2);
+        const isOk = Boolean(readiness[item.key]);
+
+        doc.setFillColor(248, 250, 254);
+        doc.setDrawColor(...PU_BORDER);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(ix, iy, indBoxW, indBoxH, 1.2, 1.2, 'FD');
+
+        doc.setFillColor(...(isOk ? EMERALD_700 : SLATE_200));
+        doc.roundedRect(ix + 2, iy + 2.0, 3.4, 3.4, 0.7, 0.7, 'F');
+        if (isOk) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.2);
+          doc.setTextColor(...WHITE);
+          doc.text('V', ix + 3.7, iy + 4.6, { align: 'center' });
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.setTextColor(...SLATE_900);
+        doc.text(truncateLine(doc, item.label, indBoxW - 9), ix + 7.0, iy + 3.7);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.6);
+        doc.setTextColor(...SLATE_500);
+        doc.text(truncateLine(doc, item.desc, indBoxW - 9), ix + 7.0, iy + 6.6);
+      });
+
+      drawCardFrame(
+        doc,
+        rightCardX,
+        cursorY,
+        rightCardW,
+        bottomCardsH,
+        `Catatan Teknis & Tindak Lanjut Verifikasi Balai - ${labelSuffix}`
+      );
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.9);
+      doc.setTextColor(...SLATE_700);
+      const noteText =
+        catatanTeknis?.trim() ||
+        'Belum ada catatan teknis tambahan untuk kegiatan ini.';
+      const wrappedNotes = doc
+        .splitTextToSize(sanitizePdfText(noteText), rightCardW - 7)
+        .slice(0, 7) as string[];
+      wrappedNotes.forEach((line, lIdx) => {
+        doc.text(line, rightCardX + 3.5, cursorY + 11.6 + lIdx * 3.3);
+      });
+
+      cursorY += bottomCardsH;
+    };
+
+    // Kegiatan 1 Cards: Indikator Inti (57%) & Catatan Teknis Balai (43%)
+    drawCoreReadinessAndNotesBlock(
+      'Kegiatan 1',
+      proposal.readiness,
+      proposal.catatanTeknis
+    );
 
     // Additional Detail Status RC Tables (for packages with 2+ activities)
     const extraRcSections = details.additionalRcTables ?? [];
@@ -1495,103 +1598,36 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
           align: 'center',
         });
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.4);
-        doc.setTextColor(...SLATE_700);
-        ketLines.forEach((l, i) => {
-          doc.text(l, dTblX + dividers[6] + 2.2, cursorY + 4.2 + i * 3.0);
-        });
+        // Keterangan Lengkap (supports Bold, Italic, and numbered lines)
+        drawFormattedParagraph(
+          row.keterangan || 'Belum ada keterangan tambahan.',
+          dTblX + dividers[6] + 2.2,
+          cursorY + 4.2,
+          colKetDetailW - 4.4,
+          cursorY + rowH - 1.2,
+          6.4,
+          3.0,
+          SLATE_700
+        );
 
         cursorY += rowH;
       });
+
+      drawCoreReadinessAndNotesBlock(
+        `Kegiatan ${secIdx + 2}`,
+        sec.readiness ?? {
+          dokumenPerencanaan: false,
+          dedRab: false,
+          kesiapanLahan: false,
+          dokumenLingkungan: false,
+          lembagaPengelola: false,
+          ipsda: false,
+        },
+        sec.catatanTeknis
+      );
     });
 
-    // Bottom Cards: 5 Indikator Inti (57%) & Catatan Teknis Balai (43%)
-    const bottomCardsH = 38;
-    const bottomGapY = 3.0;
-    if (cursorY + bottomGapY + bottomCardsH > tableMaxY) {
-      drawDetailPageHeader(true);
-      cursorY = 22.2;
-    } else {
-      cursorY += bottomGapY;
-    }
-
-    const leftCardW = contentWidth * 0.57;
-    const rightCardW = contentWidth - leftCardW - gap;
-    const rightCardX = marginX + leftCardW + gap;
-
-    const visibleCoreReadiness = CORE_READINESS_PDF_META.filter(
-      (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
-    );
-
-    drawCardFrame(
-      doc,
-      marginX,
-      cursorY,
-      leftCardW,
-      bottomCardsH,
-      `${visibleCoreReadiness.length} Indikator Inti Readiness Criteria (RC)`
-    );
-
-    const indCols = 2;
-    const indCardGap = 2.5;
-    const indBoxW = (leftCardW - 7 - indCardGap) / indCols;
-    const indBoxH = 8.0;
-    visibleCoreReadiness.forEach((item, idx) => {
-      const colIdx = idx % indCols;
-      const rowIdx = Math.floor(idx / indCols);
-      const ix = marginX + 3.5 + colIdx * (indBoxW + indCardGap);
-      const iy = cursorY + 9.8 + rowIdx * (indBoxH + 1.2);
-      const isOk = Boolean(proposal.readiness[item.key]);
-
-      doc.setFillColor(248, 250, 254);
-      doc.setDrawColor(...PU_BORDER);
-      doc.setLineWidth(0.2);
-      doc.roundedRect(ix, iy, indBoxW, indBoxH, 1.2, 1.2, 'FD');
-
-      doc.setFillColor(...(isOk ? EMERALD_700 : SLATE_200));
-      doc.roundedRect(ix + 2, iy + 2.0, 3.4, 3.4, 0.7, 0.7, 'F');
-      if (isOk) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.2);
-        doc.setTextColor(...WHITE);
-        doc.text('V', ix + 3.7, iy + 4.6, { align: 'center' });
-      }
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.5);
-      doc.setTextColor(...SLATE_900);
-      doc.text(truncateLine(doc, item.label, indBoxW - 9), ix + 7.0, iy + 3.7);
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(5.6);
-      doc.setTextColor(...SLATE_500);
-      doc.text(truncateLine(doc, item.desc, indBoxW - 9), ix + 7.0, iy + 6.6);
-    });
-
-    drawCardFrame(
-      doc,
-      rightCardX,
-      cursorY,
-      rightCardW,
-      bottomCardsH,
-      'Catatan Teknis & Tindak Lanjut Verifikasi Balai'
-    );
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.9);
-    doc.setTextColor(...SLATE_700);
-    const noteText =
-      proposal.catatanTeknis?.trim() ||
-      'Belum ada catatan teknis tambahan untuk usulan ini.';
-    const wrappedNotes = doc
-      .splitTextToSize(sanitizePdfText(noteText), rightCardW - 7)
-      .slice(0, 7) as string[];
-    wrappedNotes.forEach((line, lIdx) => {
-      doc.text(line, rightCardX + 3.5, cursorY + 11.6 + lIdx * 3.3);
-    });
-
-    // Pengesahan di bagian bawah Detail Status RC (di bawah 5 Indikator Inti RC)
-    cursorY += bottomCardsH;
+    // Pengesahan di bagian bawah Detail Status RC
     const detailSigH = 32;
     const detailSigGap = 2.8;
     if (cursorY + detailSigGap + detailSigH > tableMaxY) {

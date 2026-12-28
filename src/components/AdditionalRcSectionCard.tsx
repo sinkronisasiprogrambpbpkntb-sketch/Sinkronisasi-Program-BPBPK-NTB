@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import {
   formatRcChecklistSummary,
   getRcChecklistFlags,
@@ -9,11 +9,55 @@ import {
   AdditionalRcSection,
   CustomRcDocumentEntry,
   RcDocKey,
+  ReadinessCriteria,
+  SektorCiptaKarya,
 } from '../types/ciptaKarya';
+import { InlineFormattedCellEditor } from './InlineFormattedParagraphEditor';
+import { renderInlineFormattedText } from '../utils/inlineFormat';
+
+const CORE_READINESS_META: Array<{
+  key: keyof ReadinessCriteria;
+  label: string;
+  desc: string;
+  airMinumOnly?: boolean;
+}> = [
+  {
+    key: 'dokumenPerencanaan',
+    label: 'Dokumen Perencanaan',
+    desc: 'RISPAM / RIPS / RISPAL / RIPKS / Masterplan',
+  },
+  {
+    key: 'dedRab',
+    label: 'DED & RAB',
+    desc: 'FS, Detailed Engineering Design & RAB',
+  },
+  {
+    key: 'kesiapanLahan',
+    label: 'Kesiapan Lahan',
+    desc: 'Sertifikat / Status Lahan Clean & Clear',
+  },
+  {
+    key: 'dokumenLingkungan',
+    label: 'Dokumen Lingkungan',
+    desc: 'AMDAL / UKL-UPL / SPPL',
+  },
+  {
+    key: 'lembagaPengelola',
+    label: 'Kesiapan Lembaga Pengelola',
+    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
+  },
+  {
+    key: 'ipsda',
+    label: 'Izin Pemanfaatan Air Baku (IPSDA)',
+    desc: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Air Minum)',
+    airMinumOnly: true,
+  },
+];
 
 interface AdditionalRcSectionCardProps {
   section: AdditionalRcSection;
   sectionNumber: number; // 2, 3, ...
+  sektor: SektorCiptaKarya;
   canEdit: boolean;
   onChange: (updated: AdditionalRcSection) => void;
   onDelete: (sectionId: string) => void;
@@ -56,6 +100,7 @@ function formatScoreComma(value?: number): string {
 export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = ({
   section,
   sectionNumber,
+  sektor,
   canEdit,
   onChange,
   onDelete,
@@ -572,23 +617,19 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
                   </td>
                   <td className="py-2.5 px-3 align-top">
                     {canEdit ? (
-                      <>
-                        <textarea
-                          rows={2}
-                          value={entry.keterangan}
-                          onChange={(e) =>
-                            handleCellChange(row.key, 'keterangan', e.target.value)
-                          }
-                          placeholder="Tambahkan keterangan / status verifikasi..."
-                          className="w-full px-2 py-1 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-md resize-y focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
-                        />
-                        <div className="hidden print:block text-[11px] text-slate-700 whitespace-pre-wrap">
-                          {entry.keterangan || 'Belum ada keterangan tambahan.'}
-                        </div>
-                      </>
+                      <InlineFormattedCellEditor
+                        value={entry.keterangan}
+                        onChange={(nextVal) =>
+                          handleCellChange(row.key, 'keterangan', nextVal)
+                        }
+                        ariaLabel={`Keterangan ${docLabel} Kegiatan ${sectionNumber}`}
+                        placeholder="Tambahkan keterangan / status verifikasi..."
+                      />
                     ) : (
-                      <div className="text-[11px] text-slate-700 whitespace-pre-wrap">
-                        {entry.keterangan || 'Belum ada keterangan tambahan.'}
+                      <div className="text-[11px] text-slate-700 leading-relaxed">
+                        {entry.keterangan?.trim()
+                          ? renderInlineFormattedText(entry.keterangan)
+                          : 'Belum ada keterangan tambahan.'}
                       </div>
                     )}
                   </td>
@@ -683,14 +724,14 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
                     <div className="flex items-start gap-1.5">
                       {canEdit ? (
                         <>
-                          <textarea
-                            rows={2}
+                          <InlineFormattedCellEditor
+                            className="flex-1"
                             value={item.keterangan}
-                            onChange={(e) =>
-                              handleCustomFieldChange(item.id, 'keterangan', e.target.value)
+                            onChange={(nextVal) =>
+                              handleCustomFieldChange(item.id, 'keterangan', nextVal)
                             }
+                            ariaLabel={`Keterangan ${item.namaDokumen} Kegiatan ${sectionNumber}`}
                             placeholder="Catatan verifikasi..."
-                            className="flex-1 px-2 py-1 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-md resize-y focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
                           />
                           <button
                             type="button"
@@ -700,13 +741,12 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                          <div className="hidden print:block text-[11px] text-slate-700 whitespace-pre-wrap">
-                            {item.keterangan || 'Belum ada keterangan tambahan.'}
-                          </div>
                         </>
                       ) : (
-                        <div className="text-[11px] text-slate-700 whitespace-pre-wrap">
-                          {item.keterangan || 'Belum ada keterangan tambahan.'}
+                        <div className="text-[11px] text-slate-700 leading-relaxed">
+                          {item.keterangan?.trim()
+                            ? renderInlineFormattedText(item.keterangan)
+                            : 'Belum ada keterangan tambahan.'}
                         </div>
                       )}
                     </div>
@@ -813,6 +853,116 @@ export const AdditionalRcSectionCard: React.FC<AdditionalRcSectionCardProps> = (
           )}
         </div>
       )}
+
+      {/* Indikator Inti Readiness Criteria (RC) & Catatan Teknis Verifikasi Balai — Kegiatan 2+ */}
+      <div className="p-3.5 sm:p-4 bg-white border-t border-[#C7D3E8] grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        <div className="lg:col-span-7 border border-[#C7D3E8] rounded-xl p-3 bg-[#F8FAFE]">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#E89611] text-[#051044] text-[10px] font-bold shrink-0">
+              Kegiatan {sectionNumber}
+            </span>
+            <span className="text-xs font-bold text-[#061459]">
+              {CORE_READINESS_META.filter(
+                (item) => !item.airMinumOnly || sektor === SektorCiptaKarya.AIR_MINUM
+              ).length}{' '}
+              Indikator Inti Readiness Criteria (RC)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {CORE_READINESS_META.filter(
+              (item) => !item.airMinumOnly || sektor === SektorCiptaKarya.AIR_MINUM
+            ).map((item) => {
+              const currentReadiness: ReadinessCriteria = section.readiness ?? {
+                dokumenPerencanaan: false,
+                dedRab: false,
+                kesiapanLahan: false,
+                dokumenLingkungan: false,
+                lembagaPengelola: false,
+                ipsda: false,
+              };
+              const checked = Boolean(currentReadiness[item.key]);
+              const content = (
+                <div className="flex items-start gap-2 text-left">
+                  {checked ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-800">{item.label}</div>
+                    <div className="text-[11px] text-slate-500">{item.desc}</div>
+                  </div>
+                </div>
+              );
+
+              if (canEdit) {
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...section,
+                        readiness: {
+                          ...currentReadiness,
+                          [item.key]: !checked,
+                        },
+                      })
+                    }
+                    className="p-2 rounded-lg bg-white border border-[#C7D3E8] hover:border-[#061459] transition-colors cursor-pointer text-left"
+                  >
+                    {content}
+                  </button>
+                );
+              }
+
+              return (
+                <div key={item.key} className="p-2 rounded-lg bg-white border border-[#C7D3E8]">
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 border border-[#C7D3E8] rounded-xl p-3 bg-[#F8FAFE] flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#E89611] text-[#051044] text-[10px] font-bold shrink-0">
+                Kegiatan {sectionNumber}
+              </span>
+              <span className="text-xs font-bold text-[#061459]">
+                Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
+              </span>
+            </div>
+            {canEdit ? (
+              <>
+                <textarea
+                  rows={4}
+                  value={section.catatanTeknis ?? ''}
+                  onChange={(e) =>
+                    onChange({
+                      ...section,
+                      catatanTeknis: e.target.value,
+                    })
+                  }
+                  placeholder={`Isi catatan teknis, progres lahan, DED, atau tindak lanjut verifikasi balai untuk Kegiatan ${sectionNumber}...`}
+                  className="w-full px-2.5 py-2 text-xs bg-white border border-[#C7D3E8] rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
+                />
+                <p className="hidden print:block text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  {section.catatanTeknis?.trim() ||
+                    'Belum ada catatan teknis tambahan untuk kegiatan ini.'}
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                {section.catatanTeknis?.trim() ||
+                  'Belum ada catatan teknis tambahan untuk kegiatan ini.'}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

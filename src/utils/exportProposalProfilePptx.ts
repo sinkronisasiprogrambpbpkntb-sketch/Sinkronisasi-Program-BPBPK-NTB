@@ -12,6 +12,46 @@ import {
   resolveLingkupParagraphText,
   resolveUrgensiStrategisText,
 } from './inlineFormat';
+import { ReadinessCriteria, SektorCiptaKarya } from '../types/ciptaKarya';
+
+const CORE_READINESS_PPTX_META: Array<{
+  key: keyof ReadinessCriteria;
+  label: string;
+  desc: string;
+  airMinumOnly?: boolean;
+}> = [
+  {
+    key: 'dokumenPerencanaan',
+    label: 'Dokumen Perencanaan',
+    desc: 'RISPAM / RIPS / RISPAL / RIPKS / Masterplan',
+  },
+  {
+    key: 'dedRab',
+    label: 'DED & RAB',
+    desc: 'FS, Detailed Engineering Design & RAB',
+  },
+  {
+    key: 'kesiapanLahan',
+    label: 'Kesiapan Lahan',
+    desc: 'Sertifikat / Status Lahan Clean & Clear',
+  },
+  {
+    key: 'dokumenLingkungan',
+    label: 'Dokumen Lingkungan',
+    desc: 'AMDAL / UKL-UPL / SPPL',
+  },
+  {
+    key: 'lembagaPengelola',
+    label: 'Kesiapan Lembaga Pengelola',
+    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
+  },
+  {
+    key: 'ipsda',
+    label: 'Izin Pemanfaatan Air Baku (IPSDA)',
+    desc: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Air Minum)',
+    airMinumOnly: true,
+  },
+];
 
 const PU_NAVY = '061459';
 const PU_ROYAL = '0A1D6E';
@@ -390,6 +430,39 @@ function addSummaryStrip(
   });
 }
 
+function toPptxFormattedRuns(
+  raw: string,
+  defaultColor = TEXT_BODY,
+  fontSize?: number
+): PptxGenJS.TextProps[] {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) {
+    return [{ text: '—', options: { color: TEXT_MUTED, italic: true, fontSize } }];
+  }
+  const runs: PptxGenJS.TextProps[] = [];
+  const lines = trimmed.replace(/\r\n/g, '\n').split('\n');
+  lines.forEach((line, lIdx) => {
+    const segs = parseInlineFormat(line);
+    if (segs.length === 0 && lIdx < lines.length - 1) {
+      runs.push({ text: '\n', options: { color: defaultColor, fontSize } });
+    } else {
+      segs.forEach((seg, sIdx) => {
+        const isLastSeg = sIdx === segs.length - 1;
+        runs.push({
+          text: `${seg.text}${isLastSeg && lIdx < lines.length - 1 ? '\n' : ''}`,
+          options: {
+            color: defaultColor,
+            bold: Boolean(seg.bold),
+            italic: Boolean(seg.italic),
+            fontSize,
+          },
+        });
+      });
+    }
+  });
+  return runs;
+}
+
 interface DetailRowData {
   no: number;
   docLabel: string;
@@ -405,7 +478,12 @@ function addDetailRcSlides(
   sectionBadge: string,
   summaryItems: Array<{ label: string; value: string; href?: string | null }>,
   rows: DetailRowData[],
-  includeSignatories: boolean
+  includeSignatories: boolean,
+  coreReadinessConfig?: {
+    labelPrefix: string;
+    readiness: ReadinessCriteria;
+    catatanTeknis?: string;
+  }
 ): void {
   const ROWS_PER_FIRST_PAGE = 7;
   const ROWS_PER_CONT_PAGE = 8;
@@ -668,7 +746,7 @@ function addDetailRcSlides(
           },
         },
         {
-          text: row.keterangan,
+          text: toPptxFormattedRuns(row.keterangan, TEXT_BODY, 7.3),
           options: {
             color: TEXT_BODY,
             fontSize: 7.3,
@@ -691,8 +769,284 @@ function addDetailRcSlides(
       autoPage: false,
     });
 
-    // Optional signatory footer block on last page of primary RC table
-    if (includeSignatories && isLast && input.signatories) {
+    const tableBottomY =
+      tableStartY + headerH + 0.02 + 0.34 + chunk.length * rowHeight;
+
+    // Optional Indikator Inti RC & Catatan Teknis Balai on last chunk of Kegiatan 1 / 2+
+    if (coreReadinessConfig && isLast) {
+      const visibleCore = CORE_READINESS_PPTX_META.filter(
+        (item) =>
+          !item.airMinumOnly ||
+          input.proposal.sektor === SektorCiptaKarya.AIR_MINUM
+      );
+      const coreBlockH = 1.92;
+      const sigSpace = includeSignatories && input.signatories ? 1.32 : 0.25;
+      let coreSlide = slide;
+      let coreY = tableBottomY + 0.14;
+
+      if (coreY + coreBlockH + sigSpace > SLIDE_H - 0.16) {
+        coreSlide = pptx.addSlide();
+        addBatikChrome(coreSlide, input);
+        addHeaderBanner(
+          coreSlide,
+          input,
+          `${sectionTitle} — Indikator Inti & Catatan Teknis`,
+          `${input.proposal.kodeUsulan} · ${input.proposal.kabupatenKota} · ${input.details.provinsi}`
+        );
+        coreY = 1.06;
+      }
+
+      const gapX = 0.18;
+      const leftW = CONTENT_W * 0.58 - gapX / 2;
+      const rightW = CONTENT_W - leftW - gapX;
+      const rightX = MARGIN_X + leftW + gapX;
+
+      // Left Card: Indikator Inti RC
+      coreSlide.addShape('roundRect', {
+        x: MARGIN_X,
+        y: coreY,
+        w: leftW,
+        h: coreBlockH,
+        rectRadius: 0.05,
+        fill: { color: PU_TINT_SOFT },
+        line: { color: PU_BORDER, width: 0.8 },
+      });
+      coreSlide.addShape('rect', {
+        x: MARGIN_X + 0.008,
+        y: coreY + 0.008,
+        w: leftW - 0.016,
+        h: 0.3,
+        fill: { color: PU_NAVY },
+        line: { type: 'none' },
+      });
+      coreSlide.addShape('rect', {
+        x: MARGIN_X + 0.008,
+        y: coreY + 0.285,
+        w: leftW - 0.016,
+        h: 0.028,
+        fill: { color: PU_GOLD },
+        line: { type: 'none' },
+      });
+      coreSlide.addText(
+        `${coreReadinessConfig.labelPrefix} · ${visibleCore.length} Indikator Inti Readiness Criteria (RC)`,
+        {
+          x: MARGIN_X + 0.12,
+          y: coreY + 0.025,
+          w: leftW - 0.24,
+          h: 0.25,
+          fontFace: 'Calibri',
+          fontSize: 8.6,
+          bold: true,
+          color: WHITE,
+          valign: 'middle',
+          margin: 0,
+        }
+      );
+
+      const indCols = 2;
+      const indGapX = 0.12;
+      const indGapY = 0.08;
+      const indBoxW = (leftW - 0.24 - indGapX) / indCols;
+      const indBoxH = 0.42;
+      visibleCore.forEach((item, idx) => {
+        const cIdx = idx % indCols;
+        const rIdx = Math.floor(idx / indCols);
+        const bx = MARGIN_X + 0.12 + cIdx * (indBoxW + indGapX);
+        const by = coreY + 0.39 + rIdx * (indBoxH + indGapY);
+        const isOk = Boolean(coreReadinessConfig.readiness[item.key]);
+
+        coreSlide.addShape('roundRect', {
+          x: bx,
+          y: by,
+          w: indBoxW,
+          h: indBoxH,
+          rectRadius: 0.04,
+          fill: { color: WHITE },
+          line: { color: PU_BORDER, width: 0.6 },
+        });
+        coreSlide.addShape('roundRect', {
+          x: bx + 0.08,
+          y: by + 0.12,
+          w: 0.18,
+          h: 0.18,
+          rectRadius: 0.03,
+          fill: { color: isOk ? '059669' : 'E2E8F0' },
+          line: { type: 'none' },
+        });
+        if (isOk) {
+          coreSlide.addText('✓', {
+            x: bx + 0.08,
+            y: by + 0.11,
+            w: 0.18,
+            h: 0.18,
+            fontFace: 'Calibri',
+            fontSize: 8,
+            bold: true,
+            color: WHITE,
+            align: 'center',
+            valign: 'middle',
+            margin: 0,
+          });
+        }
+        coreSlide.addText(
+          [
+            {
+              text: `${item.label}\n`,
+              options: { fontSize: 7.4, bold: true, color: TEXT_DARK },
+            },
+            {
+              text: item.desc,
+              options: { fontSize: 6.3, color: TEXT_MUTED },
+            },
+          ],
+          {
+            x: bx + 0.31,
+            y: by + 0.04,
+            w: indBoxW - 0.37,
+            h: indBoxH - 0.08,
+            valign: 'middle',
+            fontFace: 'Calibri',
+            margin: 0,
+            fit: 'shrink',
+          }
+        );
+      });
+
+      // Right Card: Catatan Teknis & Tindak Lanjut Verifikasi Balai
+      coreSlide.addShape('roundRect', {
+        x: rightX,
+        y: coreY,
+        w: rightW,
+        h: coreBlockH,
+        rectRadius: 0.05,
+        fill: { color: PU_TINT_SOFT },
+        line: { color: PU_BORDER, width: 0.8 },
+      });
+      coreSlide.addShape('rect', {
+        x: rightX + 0.008,
+        y: coreY + 0.008,
+        w: rightW - 0.016,
+        h: 0.3,
+        fill: { color: PU_NAVY },
+        line: { type: 'none' },
+      });
+      coreSlide.addShape('rect', {
+        x: rightX + 0.008,
+        y: coreY + 0.285,
+        w: rightW - 0.016,
+        h: 0.028,
+        fill: { color: PU_GOLD },
+        line: { type: 'none' },
+      });
+      coreSlide.addText(
+        `${coreReadinessConfig.labelPrefix} · Catatan Teknis & Tindak Lanjut Verifikasi Balai`,
+        {
+          x: rightX + 0.12,
+          y: coreY + 0.025,
+          w: rightW - 0.24,
+          h: 0.25,
+          fontFace: 'Calibri',
+          fontSize: 8.6,
+          bold: true,
+          color: WHITE,
+          valign: 'middle',
+          margin: 0,
+          fit: 'shrink',
+        }
+      );
+      coreSlide.addText(
+        coreReadinessConfig.catatanTeknis?.trim() ||
+          'Belum ada catatan teknis tambahan untuk kegiatan ini.',
+        {
+          x: rightX + 0.14,
+          y: coreY + 0.39,
+          w: rightW - 0.28,
+          h: coreBlockH - 0.49,
+          fontFace: 'Calibri',
+          fontSize: 8.1,
+          color: TEXT_BODY,
+          valign: 'top',
+          margin: 0,
+          fit: 'shrink',
+        }
+      );
+
+      // Optional signatory footer block on last page (matching coreSlide)
+      if (includeSignatories && input.signatories) {
+        const sig = input.signatories;
+        const sigY = SLIDE_H - 1.38;
+        const colW = 4.6;
+        const leftSigX = MARGIN_X + 0.5;
+        coreSlide.addText(
+          [
+            {
+              text: 'Mengesahkan,\n',
+              options: { fontSize: 8.2, color: TEXT_BODY },
+            },
+            {
+              text: `${sig.mengesahkan.jabatan || ''}\n\n\n`,
+              options: { fontSize: 8.2, bold: true, color: TEXT_DARK },
+            },
+            {
+              text: sig.mengesahkan.nama.trim() || '( .............................. )',
+              options: {
+                fontSize: 8.6,
+                bold: true,
+                color: PU_NAVY,
+                underline: { style: 'sng' },
+              },
+            },
+          ],
+          {
+            x: leftSigX,
+            y: sigY,
+            w: colW,
+            h: 1.08,
+            align: 'center',
+            valign: 'top',
+            fontFace: 'Calibri',
+            margin: 0,
+          }
+        );
+
+        const rightSigX = SLIDE_W - MARGIN_X - colW - 0.5;
+        const dateLine = sig.tempatTanggal?.trim() || '';
+        coreSlide.addText(
+          [
+            ...(dateLine
+              ? [{ text: `${dateLine}\n`, options: { fontSize: 8, color: TEXT_MUTED } }]
+              : []),
+            {
+              text: 'Menyetujui,\n',
+              options: { fontSize: 8.2, color: TEXT_BODY },
+            },
+            {
+              text: `${sig.menyetujui.jabatan || ''}\n\n\n`,
+              options: { fontSize: 8.2, bold: true, color: TEXT_DARK },
+            },
+            {
+              text: sig.menyetujui.nama.trim() || '( .............................. )',
+              options: {
+                fontSize: 8.6,
+                bold: true,
+                color: PU_NAVY,
+                underline: { style: 'sng' },
+              },
+            },
+          ],
+          {
+            x: rightSigX,
+            y: sigY,
+            w: colW,
+            h: 1.08,
+            align: 'center',
+            valign: 'top',
+            fontFace: 'Calibri',
+            margin: 0,
+          }
+        );
+      }
+    } else if (includeSignatories && isLast && input.signatories) {
       const sig = input.signatories;
       const sigY = SLIDE_H - 1.38;
       const colW = 4.6;
@@ -813,39 +1167,6 @@ export async function exportProposalProfilePptx(
   const row1H = 1.66;
   const gap = 0.16;
   const w3 = (CONTENT_W - gap * 2) / 3;
-
-  const toPptxFormattedRuns = (
-    raw: string,
-    defaultColor = TEXT_BODY,
-    fontSize?: number
-  ): PptxGenJS.TextProps[] => {
-    const trimmed = (raw ?? '').trim();
-    if (!trimmed) {
-      return [{ text: '—', options: { color: TEXT_MUTED, italic: true, fontSize } }];
-    }
-    const runs: PptxGenJS.TextProps[] = [];
-    const lines = trimmed.replace(/\r\n/g, '\n').split('\n');
-    lines.forEach((line, lIdx) => {
-      const segs = parseInlineFormat(line);
-      if (segs.length === 0 && lIdx < lines.length - 1) {
-        runs.push({ text: '\n', options: { color: defaultColor, fontSize } });
-      } else {
-        segs.forEach((seg, sIdx) => {
-          const isLastSeg = sIdx === segs.length - 1;
-          runs.push({
-            text: `${seg.text}${isLastSeg && lIdx < lines.length - 1 ? '\n' : ''}`,
-            options: {
-              color: defaultColor,
-              bold: Boolean(seg.bold),
-              italic: Boolean(seg.italic),
-              fontSize,
-            },
-          });
-        });
-      }
-    });
-    return runs;
-  };
 
   const cGambaran = addCard(slide1, MARGIN_X, row1Y, w3, row1H, 'Gambaran Umum');
   slide1.addText(toPptxFormattedRuns(resolveGambaranUmumText(details), TEXT_BODY, 8.5), {
@@ -1283,7 +1604,12 @@ export async function exportProposalProfilePptx(
         ...d,
         keterangan: d.keterangan === '—' ? 'Belum ada keterangan tambahan.' : d.keterangan,
       })),
-      Boolean(input.signatories)
+      Boolean(input.signatories),
+      {
+        labelPrefix: 'Kegiatan 1',
+        readiness: proposal.readiness,
+        catatanTeknis: proposal.catatanTeknis,
+      }
     );
 
     // ==========================================================
@@ -1352,7 +1678,19 @@ export async function exportProposalProfilePptx(
           },
         ],
         secRows,
-        false
+        false,
+        {
+          labelPrefix: `Kegiatan ${secIdx + 2}`,
+          readiness: sec.readiness ?? {
+            dokumenPerencanaan: false,
+            dedRab: false,
+            kesiapanLahan: false,
+            dokumenLingkungan: false,
+            lembagaPengelola: false,
+            ipsda: false,
+          },
+          catatanTeknis: sec.catatanTeknis,
+        }
       );
     });
   }

@@ -56,7 +56,10 @@ import {
   PU_WORDMARK_SRC,
 } from '../utils/puLogoAsset';
 import { AdditionalRcSectionCard } from './AdditionalRcSectionCard';
-import { InlineFormattedParagraphEditor } from './InlineFormattedParagraphEditor';
+import {
+  InlineFormattedCellEditor,
+  InlineFormattedParagraphEditor,
+} from './InlineFormattedParagraphEditor';
 import { ProposalPdfPreviewOverlay } from './ProposalPdfPreviewOverlay';
 import { JabatanSelectField } from './JabatanSelectField';
 import {
@@ -993,6 +996,15 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       namaKegiatan: `Usulan Kegiatan ${nextNumber}`,
       rcDetails: createEmptyRcTable(),
       customRcItems: [],
+      readiness: {
+        dokumenPerencanaan: false,
+        dedRab: false,
+        kesiapanLahan: false,
+        dokumenLingkungan: false,
+        lembagaPengelola: false,
+        ipsda: false,
+      },
+      catatanTeknis: '',
     };
     const nextList = [...additionalRcDraft, newSection];
     setAdditionalRcDraft(nextList);
@@ -1170,7 +1182,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#0f766e;">${flags.ada ? '&#10003;' : '&nbsp;'}</td>
         <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#b45309;">${flags.kurang ? '&#10003;' : '&nbsp;'}</td>
         <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#1d4ed8;">${flags.sesuai ? '&#10003;' : '&nbsp;'}</td>
-        <td style="padding:7px 10px;border-bottom:1px solid #cbd5e1;">${entry.keterangan || '-'}</td>
+        <td style="padding:7px 10px;border-bottom:1px solid #cbd5e1;">${entry.keterangan?.trim() ? inlineFormatToSafeHtml(entry.keterangan) : '-'}</td>
       </tr>`;
     }).join('');
     const customRcRowsHtml = customRcDraft
@@ -1181,7 +1193,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
           <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#0f766e;">${flags.ada ? '&#10003;' : '&nbsp;'}</td>
           <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#b45309;">${flags.kurang ? '&#10003;' : '&nbsp;'}</td>
           <td style="padding:7px 6px;border-bottom:1px solid #cbd5e1;border-right:1px solid #cbd5e1;text-align:center;font-weight:700;color:#1d4ed8;">${flags.sesuai ? '&#10003;' : '&nbsp;'}</td>
-          <td style="padding:7px 10px;border-bottom:1px solid #cbd5e1;">${item.keterangan || '-'}</td>
+          <td style="padding:7px 10px;border-bottom:1px solid #cbd5e1;">${item.keterangan?.trim() ? inlineFormatToSafeHtml(item.keterangan) : '-'}</td>
         </tr>`;
       })
       .join('');
@@ -1334,6 +1346,39 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         </div>
       </div>
     </div>
+    ${(() => {
+      const visibleCore = CORE_READINESS_META.filter(
+        (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+      );
+      const coreItemsHtml = visibleCore
+        .map((item) => {
+          const checked = Boolean(proposal.readiness[item.key]);
+          const lbl = item.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const dsc = item.desc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `<div style="display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border:1px solid #C7D3E8;border-radius:8px;background:#fff;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:999px;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;background:${checked ? '#059669' : '#e2e8f0'};color:${checked ? '#fff' : '#94a3b8'};">${checked ? '&#10003;' : ''}</span>
+            <div>
+              <div style="font-size:11.5px;font-weight:700;color:#1e293b;">${lbl}</div>
+              <div style="font-size:10px;color:#64748b;">${dsc}</div>
+            </div>
+          </div>`;
+        })
+        .join('');
+      const noteRaw = catatanTeknisDraft.trim() || 'Belum ada catatan teknis tambahan untuk usulan ini.';
+      const noteSafe = noteRaw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+      return `<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:14px;">
+        <div class="card">
+          <div class="card-title"><span style="display:inline-block;padding:1px 7px;border-radius:4px;background:#E89611;color:#051044;font-size:10px;font-weight:800;margin-right:6px;">Kegiatan 1</span>${visibleCore.length} Indikator Inti <em>Readiness Criteria</em> (RC)</div>
+          <div class="card-body" style="background:#F8FAFE;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">${coreItemsHtml}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span style="display:inline-block;padding:1px 7px;border-radius:4px;background:#E89611;color:#051044;font-size:10px;font-weight:800;margin-right:6px;">Kegiatan 1</span>Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai</div>
+          <div class="card-body" style="background:#F8FAFE;font-size:12px;line-height:1.55;color:#334155;">${noteSafe}</div>
+        </div>
+      </div>`;
+    })()}
     ${
       additionalRcDraft.length > 0
         ? additionalRcDraft
@@ -1350,10 +1395,9 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
                     .replace(/>/g, '&gt;');
-                  const ket = String(ent.keterangan || '-')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
+                  const ket = ent.keterangan?.trim()
+                    ? inlineFormatToSafeHtml(ent.keterangan)
+                    : '-';
                   return `<tr>
                     <td style="border-right:1px solid #C7D3E8;">${lbl}</td>
                     <td style="text-align:center;border-right:1px solid #C7D3E8;color:#0f766e;font-weight:700;">${f.ada ? '&#10003;' : ''}</td>
@@ -1368,10 +1412,9 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
                     .replace(/>/g, '&gt;');
-                  const ket = String(item.keterangan || '-')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
+                  const ket = item.keterangan?.trim()
+                    ? inlineFormatToSafeHtml(item.keterangan)
+                    : '-';
                   return `<tr>
                     <td style="border-right:1px solid #C7D3E8;">${lbl}</td>
                     <td style="text-align:center;border-right:1px solid #C7D3E8;color:#0f766e;font-weight:700;">${f.ada ? '&#10003;' : ''}</td>
@@ -1427,6 +1470,55 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   }</div>
                 </div>
               </div>`;
+              const secVisibleCore = CORE_READINESS_META.filter(
+                (item) => !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+              );
+              const secReadiness = sec.readiness ?? {
+                dokumenPerencanaan: false,
+                dedRab: false,
+                kesiapanLahan: false,
+                dokumenLingkungan: false,
+                lembagaPengelola: false,
+                ipsda: false,
+              };
+              const secCoreItemsHtml = secVisibleCore
+                .map((item) => {
+                  const checked = Boolean(secReadiness[item.key]);
+                  const lbl = item.label
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  const dsc = item.desc
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  return `<div style="display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border:1px solid #C7D3E8;border-radius:8px;background:#fff;">
+                    <span style="display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:999px;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;background:${checked ? '#059669' : '#e2e8f0'};color:${checked ? '#fff' : '#94a3b8'};">${checked ? '&#10003;' : ''}</span>
+                    <div>
+                      <div style="font-size:11.5px;font-weight:700;color:#1e293b;">${lbl}</div>
+                      <div style="font-size:10px;color:#64748b;">${dsc}</div>
+                    </div>
+                  </div>`;
+                })
+                .join('');
+              const secNoteRaw =
+                sec.catatanTeknis?.trim() ||
+                'Belum ada catatan teknis tambahan untuk kegiatan ini.';
+              const secNoteSafe = secNoteRaw
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br/>');
+              const secCoreAndNotesHtml = `<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:10px;">
+                <div style="border:1px solid #C7D3E8;border-radius:10px;overflow:hidden;background:#F8FAFE;">
+                  <div style="padding:6px 10px;background:#061459;color:#fff;font-size:11px;font-weight:700;border-bottom:2px solid #E89611;"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#E89611;color:#051044;font-size:9.5px;font-weight:800;margin-right:6px;">Kegiatan ${idx + 2}</span>${secVisibleCore.length} Indikator Inti <em>Readiness Criteria</em> (RC)</div>
+                  <div style="padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:7px;">${secCoreItemsHtml}</div>
+                </div>
+                <div style="border:1px solid #C7D3E8;border-radius:10px;overflow:hidden;background:#F8FAFE;">
+                  <div style="padding:6px 10px;background:#061459;color:#fff;font-size:11px;font-weight:700;border-bottom:2px solid #E89611;"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#E89611;color:#051044;font-size:9.5px;font-weight:800;margin-right:6px;">Kegiatan ${idx + 2}</span>Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai</div>
+                  <div style="padding:9px 11px;font-size:11.5px;line-height:1.5;color:#334155;">${secNoteSafe}</div>
+                </div>
+              </div>`;
               return `<div class="card" style="margin-top:14px;">
                 <div class="card-title">Detail Status RC — Kegiatan ${idx + 2}: ${safeTitle}${sec.skorRc !== undefined ? ` (Skor: ${String(sec.skorRc).replace('.', ',')}%)` : ''}</div>
                 <div class="card-body">
@@ -1446,6 +1538,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     </thead>
                     <tbody>${secRows}</tbody>
                   </table>
+                  ${secCoreAndNotesHtml}
                 </div>
               </div>`;
             })
@@ -2937,18 +3030,19 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                             </td>
                             <td className="py-2.5 px-3 align-top leading-relaxed">
                               {allowManageCurrent ? (
-                                <textarea
-                                  rows={2}
+                                <InlineFormattedCellEditor
                                   value={entry.keterangan}
-                                  onChange={(e) =>
-                                    handleRcCellChange(row.key, 'keterangan', e.target.value)
+                                  onChange={(nextVal) =>
+                                    handleRcCellChange(row.key, 'keterangan', nextVal)
                                   }
+                                  ariaLabel={`Keterangan ${docLabel} Kegiatan 1`}
                                   placeholder={`Isi keterangan detail (${row.placeholderNote})...`}
-                                  className="w-full px-2 py-1 text-xs bg-white border border-[#C7D3E8] rounded-md text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#061459]"
                                 />
                               ) : (
-                                <div className="text-xs text-slate-700 whitespace-pre-wrap">
-                                  {entry.keterangan || 'Belum ada keterangan tambahan.'}
+                                <div className="text-xs text-slate-700 leading-relaxed">
+                                  {entry.keterangan?.trim()
+                                    ? renderInlineFormattedText(entry.keterangan)
+                                    : 'Belum ada keterangan tambahan.'}
                                 </div>
                               )}
                             </td>
@@ -3077,22 +3171,23 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                             </td>
                             <td className="py-2.5 px-3 align-top leading-relaxed">
                               {allowManageCurrent ? (
-                                <textarea
-                                  rows={2}
+                                <InlineFormattedCellEditor
                                   value={item.keterangan}
-                                  onChange={(e) =>
+                                  onChange={(nextVal) =>
                                     handleCustomRcFieldChange(
                                       item.id,
                                       'keterangan',
-                                      e.target.value
+                                      nextVal
                                     )
                                   }
+                                  ariaLabel={`Keterangan ${item.namaDokumen} Kegiatan 1`}
                                   placeholder="Isi keterangan & catatan verifikasi dokumen tambahan..."
-                                  className="w-full px-2 py-1 text-xs bg-white border border-[#C7D3E8] rounded-md text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#061459]"
                                 />
                               ) : (
-                                <div className="text-xs text-slate-700 whitespace-pre-wrap">
-                                  {item.keterangan || 'Belum ada keterangan tambahan.'}
+                                <div className="text-xs text-slate-700 leading-relaxed">
+                                  {item.keterangan?.trim()
+                                    ? renderInlineFormattedText(item.keterangan)
+                                    : 'Belum ada keterangan tambahan.'}
                                 </div>
                               )}
                             </td>
@@ -3274,55 +3369,20 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   </div>
                 )}
 
-                {/* Detail Status RC Tambahan (Jika 1 Paket Usulan Terdapat 2+ Usulan Kegiatan) */}
-                {(additionalRcDraft.length > 0 || allowManageCurrent) && (
-                  <div className="space-y-4 pt-1">
-                    {additionalRcDraft.map((sec, idx) => (
-                      <AdditionalRcSectionCard
-                        key={sec.id}
-                        section={sec}
-                        sectionNumber={idx + 2}
-                        canEdit={allowManageCurrent}
-                        onChange={handleUpdateAdditionalRcSection}
-                        onDelete={handleDeleteAdditionalRcSection}
-                      />
-                    ))}
-
-                    {allowManageCurrent && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#EEF2FA] border border-dashed border-[#0A1D6E]/40 print:hidden">
-                        <div className="text-xs text-slate-700">
-                          <span className="font-bold text-[#061459]">
-                            Ada lebih dari 1 usulan kegiatan dalam paket ini?
-                          </span>{' '}
-                          <span className="text-slate-600">
-                            Tambahkan tabel Detail Status Readiness Criteria (RC) terpisah untuk
-                            masing-masing kegiatan.
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleAddAdditionalRcSection}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#051044] bg-[#E89611] hover:bg-[#d8890e] rounded-lg shadow-xs transition-colors cursor-pointer shrink-0"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>
-                            Tambah Detail Status RC (Kegiatan {additionalRcDraft.length + 2})
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 5 Indikator Kesiapan Inti & Catatan Sinkronisasi Balai */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* Indikator Inti Readiness Criteria (RC) & Catatan Teknis Verifikasi Balai — Kegiatan 1 */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch pt-1">
                   <div className="lg:col-span-7 border border-[#C7D3E8] rounded-xl p-3.5 bg-[#F8FAFE]">
-                    <div className="text-xs font-bold text-[#061459] mb-2">
-                      {CORE_READINESS_META.filter(
-                        (item) =>
-                          !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
-                      ).length}{' '}
-                      Indikator Inti Readiness Criteria (RC)
+                    <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#E89611] text-[#051044] text-[10px] font-bold shrink-0">
+                        Kegiatan 1
+                      </span>
+                      <span className="text-xs font-bold text-[#061459]">
+                        {CORE_READINESS_META.filter(
+                          (item) =>
+                            !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                        ).length}{' '}
+                        Indikator Inti Readiness Criteria (RC)
+                      </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {CORE_READINESS_META.filter(
@@ -3373,8 +3433,13 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
 
                   <div className="lg:col-span-5 border border-[#C7D3E8] rounded-xl p-3.5 bg-[#F8FAFE] flex flex-col justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-[#061459] mb-1.5">
-                        Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#E89611] text-[#051044] text-[10px] font-bold shrink-0">
+                          Kegiatan 1
+                        </span>
+                        <span className="text-xs font-bold text-[#061459]">
+                          Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
+                        </span>
                       </div>
                       {allowManageCurrent ? (
                         <>
@@ -3415,7 +3480,61 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                     )}
                   </div>
                 </div>
-                {/* Data Pengesahan & Persetujuan di Bagian Bawah Detail Status RC (di bawah 5 Indikator Inti RC) */}
+
+                {/* Detail Status RC Tambahan (Jika 1 Paket Usulan Terdapat 2+ Usulan Kegiatan) */}
+                {(additionalRcDraft.length > 0 || allowManageCurrent) && (
+                  <div className="space-y-4 pt-1">
+                    {additionalRcDraft.map((sec, idx) => (
+                      <AdditionalRcSectionCard
+                        key={sec.id}
+                        section={sec}
+                        sectionNumber={idx + 2}
+                        sektor={proposal.sektor}
+                        canEdit={allowManageCurrent}
+                        onChange={handleUpdateAdditionalRcSection}
+                        onDelete={handleDeleteAdditionalRcSection}
+                      />
+                    ))}
+
+                    {allowManageCurrent && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#EEF2FA] border border-dashed border-[#0A1D6E]/40 print:hidden">
+                        <div className="text-xs text-slate-700">
+                          <span className="font-bold text-[#061459]">
+                            Ada lebih dari 1 usulan kegiatan dalam paket ini?
+                          </span>{' '}
+                          <span className="text-slate-600">
+                            Tambahkan tabel Detail Status Readiness Criteria (RC) terpisah untuk
+                            masing-masing kegiatan.
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleAddAdditionalRcSection}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#051044] bg-[#E89611] hover:bg-[#d8890e] rounded-lg shadow-xs transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>
+                              Tambah Detail Status RC (Kegiatan {additionalRcDraft.length + 2})
+                            </span>
+                          </button>
+                          {additionalRcDraft.length > 0 && onSaveProposal && (
+                            <button
+                              type="button"
+                              onClick={handleCommitInlinePreviewSave}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors cursor-pointer"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              <span>Simpan Perubahan Detail RC</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Data Pengesahan & Persetujuan di Bagian Bawah Detail Status RC */}
                 {!isTemplateDemo && (
                   <div
                     id="profil-pdf-signatory-panel"
@@ -3428,7 +3547,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                           Pengesahan &amp; Persetujuan (Cetak PDF)
                         </h4>
                         <p className="text-[11px] text-indigo-200 mt-0.5">
-                          Ditampilkan di bagian bawah Detail Status Readiness Criteria (RC) di bawah 5 Indikator Inti RC saat Preview atau Cetak PDF
+                          Ditampilkan di bagian bawah Detail Status Readiness Criteria (RC) saat Preview atau Cetak PDF
                         </p>
                       </div>
                       <button

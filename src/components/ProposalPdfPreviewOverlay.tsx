@@ -1109,8 +1109,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                     {statusMeta.label}
                                   </span>
                                 </td>
-                                <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
-                                  {entry.keterangan || 'Belum ada keterangan tambahan.'}
+                                <td className="py-2 px-2.5 align-top leading-relaxed">
+                                  {entry.keterangan?.trim()
+                                    ? renderInlineFormattedText(entry.keterangan)
+                                    : 'Belum ada keterangan tambahan.'}
                                 </td>
                               </tr>
                             );
@@ -1149,14 +1151,75 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                     {statusMeta.label}
                                   </span>
                                 </td>
-                                <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
-                                  {item.keterangan || 'Belum ada keterangan tambahan.'}
+                                <td className="py-2 px-2.5 align-top leading-relaxed">
+                                  {item.keterangan?.trim()
+                                    ? renderInlineFormattedText(item.keterangan)
+                                    : 'Belum ada keterangan tambahan.'}
                                 </td>
                               </tr>
                             );
                           })}
                         </tbody>
                       </table>
+                    </div>
+                  </div>
+
+                  {/* Indikator Inti RC & Catatan Teknis Balai — Kegiatan 1 */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                    <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
+                      <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
+                          Kegiatan 1
+                        </span>
+                        <h4 className="text-xs font-bold text-white">
+                          {CORE_READINESS_PREVIEW_META.filter(
+                            (item) =>
+                              !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                          ).length}{' '}
+                          Indikator Inti Readiness Criteria (RC)
+                        </h4>
+                      </div>
+                      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {CORE_READINESS_PREVIEW_META.filter(
+                          (item) =>
+                            !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                        ).map((item) => {
+                          const checked = Boolean(proposal.readiness[item.key]);
+                          return (
+                            <div
+                              key={`sheet-core-${item.key}`}
+                              className="flex items-start gap-2 p-2 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8]"
+                            >
+                              {checked ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                              ) : (
+                                <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-semibold text-slate-800">
+                                  {item.label}
+                                </div>
+                                <div className="text-[10px] text-slate-500">{item.desc}</div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                      <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
+                          Kegiatan 1
+                        </span>
+                        <h4 className="text-xs font-bold text-white">
+                          Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
+                        </h4>
+                      </div>
+                      <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed whitespace-pre-wrap">
+                        {proposal.catatanTeknis?.trim() ||
+                          'Belum ada catatan teknis tambahan untuk usulan ini.'}
+                      </div>
                     </div>
                   </div>
 
@@ -1309,8 +1372,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                         {statusMeta.label}
                                       </span>
                                     </td>
-                                    <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
-                                      {entry.keterangan || 'Belum ada keterangan tambahan.'}
+                                    <td className="py-2 px-2.5 align-top leading-relaxed">
+                                      {entry.keterangan?.trim()
+                                        ? renderInlineFormattedText(entry.keterangan)
+                                        : 'Belum ada keterangan tambahan.'}
                                     </td>
                                   </tr>
                                 );
@@ -1346,8 +1411,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                         {statusMeta.label}
                                       </span>
                                     </td>
-                                    <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
-                                      {item.keterangan || 'Belum ada keterangan tambahan.'}
+                                    <td className="py-2 px-2.5 align-top leading-relaxed">
+                                      {item.keterangan?.trim()
+                                        ? renderInlineFormattedText(item.keterangan)
+                                        : 'Belum ada keterangan tambahan.'}
                                     </td>
                                   </tr>
                                 );
@@ -1355,64 +1422,72 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                             </tbody>
                           </table>
                         </div>
+
+                        {/* Indikator Inti RC & Catatan Teknis Balai — Kegiatan 2+ */}
+                        <div className="p-3 bg-white border-t border-[#C7D3E8] grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+                          <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
+                            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
+                                Kegiatan {secIdx + 2}
+                              </span>
+                              <h5 className="text-[11px] font-bold text-white">
+                                {CORE_READINESS_PREVIEW_META.filter(
+                                  (item) =>
+                                    !item.airMinumOnly ||
+                                    proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                                ).length}{' '}
+                                Indikator Inti Readiness Criteria (RC)
+                              </h5>
+                            </div>
+                            <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {CORE_READINESS_PREVIEW_META.filter(
+                                (item) =>
+                                  !item.airMinumOnly ||
+                                  proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                              ).map((item) => {
+                                const checked = Boolean(sec.readiness?.[item.key]);
+                                return (
+                                  <div
+                                    key={`sheet-sec-${sec.id}-core-${item.key}`}
+                                    className="flex items-start gap-1.5 p-1.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8]"
+                                  >
+                                    {checked ? (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    ) : (
+                                      <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="text-[10.5px] font-semibold text-slate-800">
+                                        {item.label}
+                                      </div>
+                                      <div className="text-[9.5px] text-slate-500">{item.desc}</div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
+                                Kegiatan {secIdx + 2}
+                              </span>
+                              <h5 className="text-[11px] font-bold text-white">
+                                Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
+                              </h5>
+                            </div>
+                            <div className="p-3 text-[10.5px] text-slate-700 leading-relaxed whitespace-pre-wrap">
+                              {sec.catatanTeknis?.trim() ||
+                                'Belum ada catatan teknis tambahan untuk kegiatan ini.'}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
 
-                  {/* 5 Indikator Inti & Catatan Teknis Balai */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                    <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
-                      <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                        <h4 className="text-xs font-bold text-white">
-                          {CORE_READINESS_PREVIEW_META.filter(
-                            (item) =>
-                              !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
-                          ).length}{' '}
-                          Indikator Inti Readiness Criteria (RC)
-                        </h4>
-                      </div>
-                      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {CORE_READINESS_PREVIEW_META.filter(
-                          (item) =>
-                            !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
-                        ).map((item) => {
-                          const checked = Boolean(proposal.readiness[item.key]);
-                          return (
-                            <div
-                              key={`sheet-core-${item.key}`}
-                              className="flex items-start gap-2 p-2 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8]"
-                            >
-                              {checked ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                              ) : (
-                                <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                              )}
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-semibold text-slate-800">
-                                  {item.label}
-                                </div>
-                                <div className="text-[10px] text-slate-500">{item.desc}</div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                      <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                        <h4 className="text-xs font-bold text-white">
-                          Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
-                        </h4>
-                      </div>
-                      <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed whitespace-pre-wrap">
-                        {proposal.catatanTeknis?.trim() ||
-                          'Belum ada catatan teknis tambahan untuk usulan ini.'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Pengesahan di Bagian Bawah Detail Status RC (di bawah 5 Indikator Inti RC) */}
+                  {/* Pengesahan di Bagian Bawah Detail Status RC */}
                   {signatureBlockNode}
 
                   {/* Footer Halaman 2 */}
