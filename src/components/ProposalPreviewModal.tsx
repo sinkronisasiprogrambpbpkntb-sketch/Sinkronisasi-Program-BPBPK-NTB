@@ -2101,8 +2101,19 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (autoSaveTimerRef.current !== null) {
+                      window.clearTimeout(autoSaveTimerRef.current);
+                      autoSaveTimerRef.current = null;
+                    }
+                    pendingAutoSaveFnRef.current = null;
+                    const latestProposal = buildUpdatedProposalFromPreview();
+                    if (onSaveProposal && currentRcSnapshot !== lastSavedRcSnapshotRef.current) {
+                      lastSavedRcSnapshotRef.current = currentRcSnapshot;
+                      isSelfSavingRef.current = true;
+                      onSaveProposal(latestProposal, { silent: true });
+                    }
                     onClose();
-                    onEditProposal(proposal);
+                    onEditProposal(latestProposal);
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1E40AF] hover:bg-blue-600 border border-white/15 text-white cursor-pointer whitespace-nowrap"
                 >

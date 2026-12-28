@@ -2509,7 +2509,11 @@ function DashboardWorkspace() {
       {canEdit && (
         <ProposalFormDrawer
           isOpen={drawerOpen}
-          editingProposal={editingProposal}
+          editingProposal={
+            editingProposal
+              ? proposals.find((p) => p.id === editingProposal.id) ?? editingProposal
+              : null
+          }
           existingResolvedPosition={
             editingProposal ? resolvedPlaces[editingProposal.locationQuery]?.position : undefined
           }
