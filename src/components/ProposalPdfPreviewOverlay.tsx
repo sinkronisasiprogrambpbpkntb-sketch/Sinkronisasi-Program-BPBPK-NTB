@@ -27,6 +27,7 @@ import {
 import {
   deriveReadinessFromRcTable,
   formatActiveYears,
+  formatKegiatanHeading,
   formatSkorRc,
   getRcChecklistFlags,
   getReadinessScore,
@@ -618,111 +619,272 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
               </div>
 
               {/* Row 1: Gambaran Umum | Urgensi Strategis | Lingkup Pekerjaan */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                  <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                    <Target className="w-4 h-4 text-[#E89611] shrink-0" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white">Gambaran Umum</h4>
-                  </div>
-                  <div className="p-3.5">
-                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                    <li>
-                      <strong className="text-slate-800">Latar belakang: </strong>
-                      {details.latarBelakang}
-                    </li>
-                    <li>
-                      <strong className="text-slate-800">Dasar penugasan: </strong>
-                      {details.dasarPenugasan}
-                    </li>
-                  </ul>
-                  </div>
-                </div>
+              {(() => {
+                const k2 = details.kegiatan2Profile;
+                const k1Heading = formatKegiatanHeading(1, details.namaKegiatanUtama);
+                const k2Heading = formatKegiatanHeading(2, k2?.namaKegiatan);
+                const hasK2Gambaran = Boolean(
+                  k2?.latarBelakang?.trim() || k2?.dasarPenugasan?.trim()
+                );
+                const hasK2Urgensi = Boolean(
+                  k2?.prioritasNasional?.trim() || k2?.manfaatKegiatan?.trim()
+                );
+                const hasK2Lingkup = (k2?.lingkupPekerjaan ?? []).length > 0;
+                const hasK2Anggaran = Boolean(
+                  typeof k2?.estimasiAnggaranMiliar === 'number' ||
+                    k2?.keteranganAnggaran?.trim()
+                );
+                const hasK2OutputOutcome = Boolean(
+                  k2?.outputTambahan?.trim() || k2?.outcomeTambahan?.trim()
+                );
 
-                <div className="lg:col-span-4 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                  <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                    <AlertTriangle className="w-4 h-4 text-[#E89611] shrink-0" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white">
-                      Urgensi Strategis
-                    </h4>
-                  </div>
-                  <div className="p-3.5">
-                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                    <li>
-                      <strong className="text-slate-800">Dukungan Prioritas: </strong>
-                      {proposal.prioritasNasional}
-                    </li>
-                    <li>
-                      <strong className="text-slate-800">Manfaat kegiatan: </strong>
-                      {details.manfaatKegiatan}
-                    </li>
-                  </ul>
-                  </div>
-                </div>
+                return (
+                  <>
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                      <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <Target className="w-4 h-4 text-[#E89611] shrink-0" />
+                          <h4 className="text-xs sm:text-sm font-bold text-white">
+                            Gambaran Umum
+                          </h4>
+                        </div>
+                        <div className="p-3.5 space-y-2.5 text-[11px] text-slate-700 leading-relaxed">
+                          <div>
+                            {hasK2Gambaran && (
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#061459] mb-1">
+                                {k1Heading}
+                              </div>
+                            )}
+                            <ul className="list-disc pl-4 space-y-1">
+                              <li>
+                                <strong className="text-slate-800">Latar belakang: </strong>
+                                {details.latarBelakang}
+                              </li>
+                              <li>
+                                <strong className="text-slate-800">Dasar penugasan: </strong>
+                                {details.dasarPenugasan}
+                              </li>
+                            </ul>
+                          </div>
+                          {hasK2Gambaran && (
+                            <div className="pt-2 border-t border-dashed border-slate-300">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#B4690E] mb-1">
+                                {k2Heading}
+                              </div>
+                              <ul className="list-disc pl-4 space-y-1">
+                                {k2?.latarBelakang?.trim() && (
+                                  <li>
+                                    <strong className="text-slate-800">Latar belakang: </strong>
+                                    {k2.latarBelakang}
+                                  </li>
+                                )}
+                                {k2?.dasarPenugasan?.trim() && (
+                                  <li>
+                                    <strong className="text-slate-800">Dasar penugasan: </strong>
+                                    {k2.dasarPenugasan}
+                                  </li>
+                                )}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </div>
 
-                <div className="lg:col-span-3 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                  <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                    <ListChecks className="w-4 h-4 text-[#E89611] shrink-0" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white">
-                      Lingkup Pekerjaan
-                    </h4>
-                  </div>
-                  <div className="p-3.5">
-                  <ul className="space-y-1 text-[11px] text-slate-700 leading-relaxed">
-                    {(details.lingkupPekerjaan ?? []).map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <Square className="w-3 h-3 text-slate-600 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  </div>
-                </div>
-              </div>
+                      <div className="lg:col-span-4 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <AlertTriangle className="w-4 h-4 text-[#E89611] shrink-0" />
+                          <h4 className="text-xs sm:text-sm font-bold text-white">
+                            Urgensi Strategis
+                          </h4>
+                        </div>
+                        <div className="p-3.5 space-y-2.5 text-[11px] text-slate-700 leading-relaxed">
+                          <div>
+                            {hasK2Urgensi && (
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#061459] mb-1">
+                                {k1Heading}
+                              </div>
+                            )}
+                            <ul className="list-disc pl-4 space-y-1">
+                              <li>
+                                <strong className="text-slate-800">Dukungan Prioritas: </strong>
+                                {proposal.prioritasNasional}
+                              </li>
+                              <li>
+                                <strong className="text-slate-800">Manfaat kegiatan: </strong>
+                                {details.manfaatKegiatan}
+                              </li>
+                            </ul>
+                          </div>
+                          {hasK2Urgensi && (
+                            <div className="pt-2 border-t border-dashed border-slate-300">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#B4690E] mb-1">
+                                {k2Heading}
+                              </div>
+                              <ul className="list-disc pl-4 space-y-1">
+                                {k2?.prioritasNasional?.trim() && (
+                                  <li>
+                                    <strong className="text-slate-800">Dukungan Prioritas: </strong>
+                                    {k2.prioritasNasional}
+                                  </li>
+                                )}
+                                {k2?.manfaatKegiatan?.trim() && (
+                                  <li>
+                                    <strong className="text-slate-800">Manfaat kegiatan: </strong>
+                                    {k2.manfaatKegiatan}
+                                  </li>
+                                )}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </div>
 
-              {/* Row 2: Kebutuhan Anggaran | Output & Outcome */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
-                  <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                    <Wallet className="w-4 h-4 text-[#E89611] shrink-0" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white">
-                      Kebutuhan Anggaran
-                    </h4>
-                  </div>
-                  <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed flex items-center">
-                    <p>
-                      Estimasi total kebutuhan anggaran sebesar{' '}
-                      <strong className="font-mono text-slate-900">
-                        Rp {formatNumberMiliar(totalPagu)} Miliar
-                      </strong>{' '}
-                      <span className="text-slate-500">
-                        (
-                        {details.keteranganAnggaran?.trim() ||
-                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
-                        )
-                      </span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
-                  <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                    <PieChart className="w-4 h-4 text-[#E89611] shrink-0" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white">
-                      Output &amp; Outcome
-                    </h4>
-                  </div>
-                  <div className="p-3.5 grid grid-cols-2 gap-3 text-[11px] text-slate-700 leading-relaxed">
-                    <div>
-                      <div className="font-bold text-slate-900">Output</div>
-                      <div>❖ {details.outputTambahan || '—'}</div>
+                      <div className="lg:col-span-3 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <ListChecks className="w-4 h-4 text-[#E89611] shrink-0" />
+                          <h4 className="text-xs sm:text-sm font-bold text-white">
+                            Lingkup Pekerjaan
+                          </h4>
+                        </div>
+                        <div className="p-3.5 space-y-2.5 text-[11px] text-slate-700 leading-relaxed">
+                          <div>
+                            {hasK2Lingkup && (
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#061459] mb-1">
+                                {k1Heading}
+                              </div>
+                            )}
+                            <ul className="space-y-1">
+                              {(details.lingkupPekerjaan ?? []).map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-1.5">
+                                  <Square className="w-3 h-3 text-slate-600 shrink-0 mt-0.5" />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          {hasK2Lingkup && (
+                            <div className="pt-2 border-t border-dashed border-slate-300">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#B4690E] mb-1">
+                                {k2Heading}
+                              </div>
+                              <ul className="space-y-1">
+                                {(k2?.lingkupPekerjaan ?? []).map((item, idx) => (
+                                  <li key={idx} className="flex items-start gap-1.5">
+                                    <Square className="w-3 h-3 text-[#B4690E] shrink-0 mt-0.5" />
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900">Outcome</div>
-                      <div>❖ {details.outcomeTambahan || '—'}</div>
+
+                    {/* Row 2: Kebutuhan Anggaran | Output & Outcome */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                      <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <Wallet className="w-4 h-4 text-[#E89611] shrink-0" />
+                          <h4 className="text-xs sm:text-sm font-bold text-white">
+                            Kebutuhan Anggaran
+                          </h4>
+                        </div>
+                        <div className="p-3.5 space-y-2 text-[11px] text-slate-700 leading-relaxed flex flex-col justify-center flex-1">
+                          <div>
+                            {hasK2Anggaran && (
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#061459] mb-0.5">
+                                {k1Heading}
+                              </div>
+                            )}
+                            <p>
+                              Estimasi total kebutuhan anggaran sebesar{' '}
+                              <strong className="font-mono text-slate-900">
+                                Rp {formatNumberMiliar(totalPagu)} Miliar
+                              </strong>{' '}
+                              <span className="text-slate-500">
+                                (
+                                {details.keteranganAnggaran?.trim() ||
+                                  `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
+                                )
+                              </span>
+                            </p>
+                          </div>
+                          {hasK2Anggaran && (
+                            <div className="pt-2 border-t border-dashed border-slate-300">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#B4690E] mb-0.5">
+                                {k2Heading}
+                              </div>
+                              <p>
+                                {typeof k2?.estimasiAnggaranMiliar === 'number' && (
+                                  <>
+                                    Estimasi anggaran{' '}
+                                    <strong className="font-mono text-slate-900">
+                                      Rp {formatNumberMiliar(k2.estimasiAnggaranMiliar)} Miliar
+                                    </strong>
+                                  </>
+                                )}
+                                {k2?.keteranganAnggaran?.trim() && (
+                                  <span className="text-slate-500">
+                                    {typeof k2?.estimasiAnggaranMiliar === 'number' ? ' (' : ''}
+                                    {k2.keteranganAnggaran}
+                                    {typeof k2?.estimasiAnggaranMiliar === 'number' ? ')' : ''}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-6 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <PieChart className="w-4 h-4 text-[#E89611] shrink-0" />
+                          <h4 className="text-xs sm:text-sm font-bold text-white">
+                            Output &amp; Outcome
+                          </h4>
+                        </div>
+                        <div className="p-3.5 space-y-2 text-[11px] text-slate-700 leading-relaxed flex-1">
+                          <div>
+                            {hasK2OutputOutcome && (
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#061459] mb-1">
+                                {k1Heading}
+                              </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <div className="font-bold text-slate-900">Output</div>
+                                <div>❖ {details.outputTambahan || '—'}</div>
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900">Outcome</div>
+                                <div>❖ {details.outcomeTambahan || '—'}</div>
+                              </div>
+                            </div>
+                          </div>
+                          {hasK2OutputOutcome && (
+                            <div className="pt-2 border-t border-dashed border-slate-300">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-[#B4690E] mb-1">
+                                {k2Heading}
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <div className="font-bold text-slate-900">Output</div>
+                                  <div>❖ {k2?.outputTambahan || '—'}</div>
+                                </div>
+                                <div>
+                                  <div className="font-bold text-slate-900">Outcome</div>
+                                  <div>❖ {k2?.outcomeTambahan || '—'}</div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  </>
+                );
+              })()}
 
               {/* Row 3: Gambaran Lokasi Kegiatan | Status Readiness Criteria (RC) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
@@ -977,7 +1139,9 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                       <div className="flex items-center gap-2">
                         <FileCheck2 className="w-4 h-4 text-[#E89611] shrink-0" />
                         <h4 className="text-xs sm:text-sm font-bold text-white">
-                          Kegiatan 1 · {details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status'}{' '}
+                          {additionalRcTables.length > 0
+                            ? `Kegiatan 1 · ${details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status'} `
+                            : `${details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status'} `}
                           <span className="italic">Readiness Criteria</span> (RC)
                         </h4>
                       </div>

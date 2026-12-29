@@ -5,6 +5,7 @@ import {
   DiscussionForumType,
   LegacyRcDocKey,
   ProposalDiscussionEntry,
+  ProposalProfileKegiatan2,
   ProposalTemplateDetails,
   RcDocKey,
   RcDocumentEntry,
@@ -1446,11 +1447,17 @@ export function getTotalPaguUsulan(pagu: UsulanProgram['pagu']): number {
 export function resolveProposalTemplateDetails(proposal: UsulanProgram): Required<
   Omit<
     ProposalTemplateDetails,
-    'lokasiGambarUrl' | 'rcDetails' | 'customRcItems' | 'additionalRcTables' | 'namaKegiatanUtama'
+    | 'lokasiGambarUrl'
+    | 'rcDetails'
+    | 'customRcItems'
+    | 'additionalRcTables'
+    | 'namaKegiatanUtama'
+    | 'kegiatan2Profile'
   >
 > & {
   lokasiGambarUrl?: string;
   namaKegiatanUtama: string;
+  kegiatan2Profile: ProposalProfileKegiatan2;
   rcDetails: Record<RcDocKey, RcDocumentEntry>;
   customRcItems: CustomRcDocumentEntry[];
   additionalRcTables: AdditionalRcSection[];
@@ -1696,6 +1703,30 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
           .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
       : [],
     namaKegiatanUtama: d.namaKegiatanUtama?.trim() ?? '',
+    kegiatan2Profile: {
+      namaKegiatan: d.kegiatan2Profile?.namaKegiatan?.trim() ?? '',
+      latarBelakang: d.kegiatan2Profile?.latarBelakang?.trim() ?? '',
+      dasarPenugasan: d.kegiatan2Profile?.dasarPenugasan?.trim() ?? '',
+      prioritasNasional: d.kegiatan2Profile?.prioritasNasional?.trim() ?? '',
+      manfaatKegiatan: d.kegiatan2Profile?.manfaatKegiatan?.trim() ?? '',
+      lingkupPekerjaan: Array.isArray(d.kegiatan2Profile?.lingkupPekerjaan)
+        ? d.kegiatan2Profile.lingkupPekerjaan
+            .map((line) => (typeof line === 'string' ? line.trim() : ''))
+            .filter(Boolean)
+        : [],
+      ...(typeof d.kegiatan2Profile?.estimasiAnggaranMiliar === 'number' &&
+      Number.isFinite(d.kegiatan2Profile.estimasiAnggaranMiliar)
+        ? {
+            estimasiAnggaranMiliar: Math.max(
+              0,
+              Number(d.kegiatan2Profile.estimasiAnggaranMiliar.toFixed(2))
+            ),
+          }
+        : {}),
+      keteranganAnggaran: d.kegiatan2Profile?.keteranganAnggaran?.trim() ?? '',
+      outputTambahan: d.kegiatan2Profile?.outputTambahan?.trim() ?? '',
+      outcomeTambahan: d.kegiatan2Profile?.outcomeTambahan?.trim() ?? '',
+    },
     rcDetails,
     customRcItems: Array.isArray(d.customRcItems)
       ? d.customRcItems
@@ -2307,3 +2338,13 @@ export function exportProposalsAsCsv(
 
   return [headers.join(','), ...rows].join('\n');
 }
+
+export function formatKegiatanHeading(index: number, customName?: string): string {
+  const trimmed = (customName ?? '').trim();
+  const fallback = `Kegiatan ${index}`;
+  if (!trimmed || trimmed.toLowerCase() === fallback.toLowerCase()) {
+    return fallback;
+  }
+  return `${fallback} : ${trimmed}`;
+}
+

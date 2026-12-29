@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import {
   deriveReadinessFromRcTable,
   formatActiveYears,
+  formatKegiatanHeading,
   formatSkorRc,
   getRcChecklistFlags,
   getReadinessScore,
@@ -474,6 +475,36 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   }
 
   // ROW 1: Gambaran Umum (41%) | Urgensi Strategis (33%) | Lingkup Pekerjaan (26%)
+  const k2 = details.kegiatan2Profile;
+  const k1PdfLabel = formatKegiatanHeading(1, details.namaKegiatanUtama).toUpperCase();
+  const k2PdfLabel = formatKegiatanHeading(2, k2?.namaKegiatan).toUpperCase();
+  const hasK2Gambaran = Boolean(k2?.latarBelakang?.trim() || k2?.dasarPenugasan?.trim());
+  const hasK2Urgensi = Boolean(k2?.prioritasNasional?.trim() || k2?.manfaatKegiatan?.trim());
+  const hasK2Lingkup = (k2?.lingkupPekerjaan ?? []).length > 0;
+  const hasK2Anggaran = Boolean(
+    typeof k2?.estimasiAnggaranMiliar === 'number' || k2?.keteranganAnggaran?.trim()
+  );
+  const hasK2OutputOutcome = Boolean(k2?.outputTambahan?.trim() || k2?.outcomeTambahan?.trim());
+
+  const drawSubLabel = (label: string, x: number, y: number, maxW: number, isK2 = false) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.7);
+    if (isK2) {
+      doc.setTextColor(180, 105, 14);
+    } else {
+      doc.setTextColor(...PU_NAVY);
+    }
+    doc.text(truncateLine(doc, sanitizePdfText(label), maxW), x, y);
+  };
+
+  const drawDashedDivider = (x: number, y: number, w: number) => {
+    doc.setDrawColor(...PU_BORDER);
+    doc.setLineWidth(0.2);
+    doc.setLineDashPattern([1.2, 1.0], 0);
+    doc.line(x, y, x + w, y);
+    doc.setLineDashPattern([], 0);
+  };
+
   const gap = 3.5;
   const row1Y = 23;
   const row1H = 36;
@@ -485,69 +516,168 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   const r1X2 = r1X1 + r1W1 + gap;
   const r1X3 = r1X2 + r1W2 + gap;
 
+  // Card 1: Gambaran Umum
   drawCardFrame(doc, r1X1, row1Y, r1W1, row1H, 'Gambaran Umum');
+  if (hasK2Gambaran) {
+    drawSubLabel(k1PdfLabel, r1X1 + 3.5, row1Y + 11.4, r1W1 - 7);
+  }
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.0);
+  doc.setFontSize(hasK2Gambaran ? 6.0 : 6.9);
   doc.setTextColor(...SLATE_700);
-  let y1 = row1Y + 12.2;
+  let y1 = row1Y + (hasK2Gambaran ? 14.0 : 12.2);
+  const k1LatarMax = hasK2Gambaran ? 2 : 3;
+  const k1DasarMax = hasK2Gambaran ? 1 : 3;
+  const k1Step1 = hasK2Gambaran ? 2.45 : 3.05;
   const latarLines = doc
     .splitTextToSize(sanitizePdfText(`- Latar belakang: ${details.latarBelakang ?? '-'}`), r1W1 - 7)
-    .slice(0, 3) as string[];
+    .slice(0, k1LatarMax) as string[];
   latarLines.forEach((line) => {
     doc.text(line, r1X1 + 3.5, y1);
-    y1 += 3.2;
+    y1 += k1Step1;
   });
-  y1 += 0.9;
+  y1 += 0.5;
   const dasarLines = doc
     .splitTextToSize(sanitizePdfText(`- Dasar penugasan: ${details.dasarPenugasan ?? '-'}`), r1W1 - 7)
-    .slice(0, 3) as string[];
+    .slice(0, k1DasarMax) as string[];
   dasarLines.forEach((line) => {
-    if (y1 <= row1Y + row1H - 2.0) {
+    if (y1 <= row1Y + (hasK2Gambaran ? 23.0 : row1H - 1.8)) {
       doc.text(line, r1X1 + 3.5, y1);
-      y1 += 3.2;
+      y1 += k1Step1;
     }
   });
+  if (hasK2Gambaran) {
+    const divY1 = Math.max(y1 - 0.6, row1Y + 21.8);
+    drawDashedDivider(r1X1 + 3.5, divY1, r1W1 - 7);
+    drawSubLabel(k2PdfLabel, r1X1 + 3.5, divY1 + 2.7, r1W1 - 7, true);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.0);
+    doc.setTextColor(...SLATE_700);
+    let y1k2 = divY1 + 5.2;
+    if (k2?.latarBelakang?.trim()) {
+      const k2Latar = doc
+        .splitTextToSize(sanitizePdfText(`- Latar belakang: ${k2.latarBelakang}`), r1W1 - 7)
+        .slice(0, 2) as string[];
+      k2Latar.forEach((line) => {
+        if (y1k2 <= row1Y + row1H - 1.5) {
+          doc.text(line, r1X1 + 3.5, y1k2);
+          y1k2 += 2.45;
+        }
+      });
+    }
+    if (k2?.dasarPenugasan?.trim()) {
+      const k2Dasar = doc
+        .splitTextToSize(sanitizePdfText(`- Dasar penugasan: ${k2.dasarPenugasan}`), r1W1 - 7)
+        .slice(0, 1) as string[];
+      k2Dasar.forEach((line) => {
+        if (y1k2 <= row1Y + row1H - 1.5) {
+          doc.text(line, r1X1 + 3.5, y1k2);
+          y1k2 += 2.45;
+        }
+      });
+    }
+  }
 
+  // Card 2: Urgensi Strategis
   drawCardFrame(doc, r1X2, row1Y, r1W2, row1H, 'Urgensi Strategis');
+  if (hasK2Urgensi) {
+    drawSubLabel(k1PdfLabel, r1X2 + 3.5, row1Y + 11.4, r1W2 - 7);
+  }
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.0);
+  doc.setFontSize(hasK2Urgensi ? 6.0 : 6.9);
   doc.setTextColor(...SLATE_700);
-  let y2 = row1Y + 12.2;
+  let y2 = row1Y + (hasK2Urgensi ? 14.0 : 12.2);
+  const k1Step2 = hasK2Urgensi ? 2.45 : 3.05;
   const pnLines = doc
     .splitTextToSize(sanitizePdfText(`- Dukungan Prioritas: ${proposal.prioritasNasional}`), r1W2 - 7)
-    .slice(0, 2) as string[];
+    .slice(0, hasK2Urgensi ? 1 : 2) as string[];
   pnLines.forEach((line) => {
     doc.text(line, r1X2 + 3.5, y2);
-    y2 += 3.2;
+    y2 += k1Step2;
   });
-  y2 += 0.9;
+  y2 += 0.5;
   const manfaatLines = doc
     .splitTextToSize(sanitizePdfText(`- Manfaat kegiatan: ${details.manfaatKegiatan ?? '-'}`), r1W2 - 7)
-    .slice(0, 4) as string[];
+    .slice(0, hasK2Urgensi ? 2 : 4) as string[];
   manfaatLines.forEach((line) => {
-    if (y2 <= row1Y + row1H - 2.0) {
+    if (y2 <= row1Y + (hasK2Urgensi ? 23.0 : row1H - 1.8)) {
       doc.text(line, r1X2 + 3.5, y2);
-      y2 += 3.2;
+      y2 += k1Step2;
     }
   });
+  if (hasK2Urgensi) {
+    const divY2 = Math.max(y2 - 0.6, row1Y + 21.8);
+    drawDashedDivider(r1X2 + 3.5, divY2, r1W2 - 7);
+    drawSubLabel(k2PdfLabel, r1X2 + 3.5, divY2 + 2.7, r1W2 - 7, true);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.0);
+    doc.setTextColor(...SLATE_700);
+    let y2k2 = divY2 + 5.2;
+    if (k2?.prioritasNasional?.trim()) {
+      const k2Pn = doc
+        .splitTextToSize(sanitizePdfText(`- Dukungan Prioritas: ${k2.prioritasNasional}`), r1W2 - 7)
+        .slice(0, 1) as string[];
+      k2Pn.forEach((line) => {
+        if (y2k2 <= row1Y + row1H - 1.5) {
+          doc.text(line, r1X2 + 3.5, y2k2);
+          y2k2 += 2.45;
+        }
+      });
+    }
+    if (k2?.manfaatKegiatan?.trim()) {
+      const k2Manfaat = doc
+        .splitTextToSize(sanitizePdfText(`- Manfaat kegiatan: ${k2.manfaatKegiatan}`), r1W2 - 7)
+        .slice(0, 2) as string[];
+      k2Manfaat.forEach((line) => {
+        if (y2k2 <= row1Y + row1H - 1.5) {
+          doc.text(line, r1X2 + 3.5, y2k2);
+          y2k2 += 2.45;
+        }
+      });
+    }
+  }
 
+  // Card 3: Lingkup Pekerjaan
   drawCardFrame(doc, r1X3, row1Y, r1W3, row1H, 'Lingkup Pekerjaan');
+  if (hasK2Lingkup) {
+    drawSubLabel(k1PdfLabel, r1X3 + 3.5, row1Y + 11.4, r1W3 - 7);
+  }
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.9);
+  doc.setFontSize(hasK2Lingkup ? 5.9 : 6.8);
   doc.setTextColor(...SLATE_700);
-  let y3 = row1Y + 12.2;
-  (details.lingkupPekerjaan ?? []).slice(0, 5).forEach((item) => {
+  let y3 = row1Y + (hasK2Lingkup ? 14.0 : 12.2);
+  const k1Step3 = hasK2Lingkup ? 2.45 : 3.0;
+  (details.lingkupPekerjaan ?? []).slice(0, hasK2Lingkup ? 3 : 5).forEach((item) => {
     const wrapped = doc
       .splitTextToSize(sanitizePdfText(`[ ] ${item}`), r1W3 - 7)
-      .slice(0, 2) as string[];
+      .slice(0, hasK2Lingkup ? 1 : 2) as string[];
     wrapped.forEach((line) => {
-      if (y3 <= row1Y + row1H - 2.0) {
+      if (y3 <= row1Y + (hasK2Lingkup ? 22.8 : row1H - 1.8)) {
         doc.text(line, r1X3 + 3.5, y3);
-        y3 += 3.1;
+        y3 += k1Step3;
       }
     });
-    y3 += 0.6;
+    if (!hasK2Lingkup) y3 += 0.4;
   });
+  if (hasK2Lingkup) {
+    const divY3 = Math.max(y3 - 0.5, row1Y + 21.8);
+    drawDashedDivider(r1X3 + 3.5, divY3, r1W3 - 7);
+    drawSubLabel(k2PdfLabel, r1X3 + 3.5, divY3 + 2.7, r1W3 - 7, true);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.9);
+    doc.setTextColor(...SLATE_700);
+    let y3k2 = divY3 + 5.2;
+    (k2?.lingkupPekerjaan ?? []).slice(0, 3).forEach((item) => {
+      const wrapped = doc
+        .splitTextToSize(sanitizePdfText(`[ ] ${item}`), r1W3 - 7)
+        .slice(0, 1) as string[];
+      wrapped.forEach((line) => {
+        if (y3k2 <= row1Y + row1H - 1.5) {
+          doc.text(line, r1X3 + 3.5, y3k2);
+          y3k2 += 2.45;
+        }
+      });
+    });
+  }
 
   // ROW 2: Kebutuhan Anggaran (50%) | Output & Outcome (50%)
   const row2Y = row1Y + row1H + 2.5;
@@ -556,9 +686,13 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
   const r2X1 = marginX;
   const r2X2 = marginX + r2W + gap;
 
+  // Card 4: Kebutuhan Anggaran
   drawCardFrame(doc, r2X1, row2Y, r2W, row2H, 'Kebutuhan Anggaran');
+  if (hasK2Anggaran) {
+    drawSubLabel(k1PdfLabel, r2X1 + 3.5, row2Y + 11.2, r2W - 7);
+  }
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.6);
+  doc.setFontSize(hasK2Anggaran ? 6.2 : 7.5);
   doc.setTextColor(...SLATE_900);
   const keteranganAnggaranText =
     details.keteranganAnggaran?.trim() ||
@@ -570,34 +704,94 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       ),
       r2W - 7
     )
-    .slice(0, 3) as string[];
-  anggaranLines.forEach((line, idx) => {
-    doc.text(line, r2X1 + 3.5, row2Y + 14.5 + idx * 3.6);
+    .slice(0, hasK2Anggaran ? 2 : 3) as string[];
+  let y4 = row2Y + (hasK2Anggaran ? 13.7 : 14.5);
+  anggaranLines.forEach((line) => {
+    doc.text(line, r2X1 + 3.5, y4);
+    y4 += hasK2Anggaran ? 2.5 : 3.3;
   });
+  if (hasK2Anggaran) {
+    const divY4 = Math.max(y4 - 0.5, row2Y + 16.5);
+    drawDashedDivider(r2X1 + 3.5, divY4, r2W - 7);
+    drawSubLabel(k2PdfLabel, r2X1 + 3.5, divY4 + 2.5, r2W - 7, true);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.1);
+    doc.setTextColor(...SLATE_900);
+    const k2Parts: string[] = [];
+    if (typeof k2?.estimasiAnggaranMiliar === 'number') {
+      k2Parts.push(`Estimasi anggaran Rp ${formatNumberMiliar(k2.estimasiAnggaranMiliar)} Miliar`);
+    }
+    if (k2?.keteranganAnggaran?.trim()) {
+      k2Parts.push(
+        typeof k2?.estimasiAnggaranMiliar === 'number'
+          ? `(${k2.keteranganAnggaran.trim()})`
+          : k2.keteranganAnggaran.trim()
+      );
+    }
+    const k2AnggaranLines = doc
+      .splitTextToSize(sanitizePdfText(k2Parts.join(' ')), r2W - 7)
+      .slice(0, 1) as string[];
+    k2AnggaranLines.forEach((line, idx) => {
+      if (divY4 + 4.9 + idx * 2.5 <= row2Y + row2H - 1.2) {
+        doc.text(line, r2X1 + 3.5, divY4 + 4.9 + idx * 2.5);
+      }
+    });
+  }
 
+  // Card 5: Output & Outcome
   drawCardFrame(doc, r2X2, row2Y, r2W, row2H, 'Output & Outcome');
   const ooColW = (r2W - 10) / 2;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.2);
-  doc.setTextColor(...SLATE_900);
-  doc.text('Output', r2X2 + 3.5, row2Y + 12.0);
-  doc.text('Outcome', r2X2 + 3.5 + ooColW + 3, row2Y + 12.0);
+  if (!hasK2OutputOutcome) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(...SLATE_900);
+    doc.text('Output', r2X2 + 3.5, row2Y + 12.0);
+    doc.text('Outcome', r2X2 + 3.5 + ooColW + 3, row2Y + 12.0);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.8);
-  doc.setTextColor(...SLATE_700);
-  const outLines = doc
-    .splitTextToSize(sanitizePdfText(details.outputTambahan || '-'), ooColW)
-    .slice(0, 3) as string[];
-  outLines.forEach((line, idx) => {
-    doc.text(line, r2X2 + 3.5, row2Y + 15.6 + idx * 3.1);
-  });
-  const outcomeLines = doc
-    .splitTextToSize(sanitizePdfText(details.outcomeTambahan || '-'), ooColW)
-    .slice(0, 3) as string[];
-  outcomeLines.forEach((line, idx) => {
-    doc.text(line, r2X2 + 3.5 + ooColW + 3, row2Y + 15.6 + idx * 3.1);
-  });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...SLATE_700);
+    const outLines = doc
+      .splitTextToSize(sanitizePdfText(details.outputTambahan || '-'), ooColW)
+      .slice(0, 3) as string[];
+    outLines.forEach((line, idx) => {
+      doc.text(line, r2X2 + 3.5, row2Y + 15.6 + idx * 3.1);
+    });
+    const outcomeLines = doc
+      .splitTextToSize(sanitizePdfText(details.outcomeTambahan || '-'), ooColW)
+      .slice(0, 3) as string[];
+    outcomeLines.forEach((line, idx) => {
+      doc.text(line, r2X2 + 3.5 + ooColW + 3, row2Y + 15.6 + idx * 3.1);
+    });
+  } else {
+    drawSubLabel(k1PdfLabel, r2X2 + 3.5, row2Y + 11.2, r2W - 7);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.9);
+    doc.setTextColor(...SLATE_700);
+    const k1Out = doc
+      .splitTextToSize(sanitizePdfText(`Output: ${details.outputTambahan || '-'}`), ooColW)
+      .slice(0, 1) as string[];
+    const k1Outcome = doc
+      .splitTextToSize(sanitizePdfText(`Outcome: ${details.outcomeTambahan || '-'}`), ooColW)
+      .slice(0, 1) as string[];
+    k1Out.forEach((line) => doc.text(line, r2X2 + 3.5, row2Y + 13.8));
+    k1Outcome.forEach((line) => doc.text(line, r2X2 + 3.5 + ooColW + 3, row2Y + 13.8));
+
+    const divY5 = row2Y + 16.0;
+    drawDashedDivider(r2X2 + 3.5, divY5, r2W - 7);
+    drawSubLabel(k2PdfLabel, r2X2 + 3.5, divY5 + 2.5, r2W - 7, true);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.9);
+    doc.setTextColor(...SLATE_700);
+    const k2Out = doc
+      .splitTextToSize(sanitizePdfText(`Output: ${k2?.outputTambahan || '-'}`), ooColW)
+      .slice(0, 1) as string[];
+    const k2Outcome = doc
+      .splitTextToSize(sanitizePdfText(`Outcome: ${k2?.outcomeTambahan || '-'}`), ooColW)
+      .slice(0, 1) as string[];
+    k2Out.forEach((line) => doc.text(line, r2X2 + 3.5, divY5 + 5.1));
+    k2Outcome.forEach((line) => doc.text(line, r2X2 + 3.5 + ooColW + 3, divY5 + 5.1));
+  }
 
   const shouldIncludeDetailRc = input.includeDetailRc !== false;
 
@@ -1046,7 +1240,9 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       doc.text(
         truncateLine(
           doc,
-          `Kegiatan 1: ${details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status Readiness Criteria (RC)'}`,
+          (details.additionalRcTables ?? []).length > 0
+            ? `Kegiatan 1: ${details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status Readiness Criteria (RC)'}`
+            : details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status Readiness Criteria (RC)',
           contentWidth - 55
         ),
         dTblX + 6.2,

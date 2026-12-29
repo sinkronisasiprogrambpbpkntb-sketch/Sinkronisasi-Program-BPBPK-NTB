@@ -57,6 +57,7 @@ import {
   createEmptyAdditionalRcSection,
   deriveReadinessFromRcTable,
   formatActiveYears,
+  formatKegiatanHeading,
   formatRcChecklistSummary,
   formatSkorRc,
   getRcChecklistFlags,
@@ -72,6 +73,7 @@ import {
   AdditionalRcSection,
   CustomRcDocumentEntry,
   LatLngPoint,
+  ProposalProfileKegiatan2,
   ProposalTemplateDetails,
   RcDocKey,
   RcDocumentEntry,
@@ -497,6 +499,16 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
   const [outputDraft, setOutputDraft] = useState<string>('');
   const [outcomeDraft, setOutcomeDraft] = useState<string>('');
   const [isEditingOutputOutcome, setIsEditingOutputOutcome] = useState<boolean>(false);
+  const [kegiatan2NamaDraft, setKegiatan2NamaDraft] = useState<string>('');
+  const [kegiatan2LatarDraft, setKegiatan2LatarDraft] = useState<string>('');
+  const [kegiatan2DasarDraft, setKegiatan2DasarDraft] = useState<string>('');
+  const [kegiatan2PrioritasDraft, setKegiatan2PrioritasDraft] = useState<string>('');
+  const [kegiatan2ManfaatDraft, setKegiatan2ManfaatDraft] = useState<string>('');
+  const [kegiatan2LingkupDraft, setKegiatan2LingkupDraft] = useState<string>('');
+  const [kegiatan2AnggaranDraft, setKegiatan2AnggaranDraft] = useState<string>('');
+  const [kegiatan2KetAnggaranDraft, setKegiatan2KetAnggaranDraft] = useState<string>('');
+  const [kegiatan2OutputDraft, setKegiatan2OutputDraft] = useState<string>('');
+  const [kegiatan2OutcomeDraft, setKegiatan2OutcomeDraft] = useState<string>('');
   const [catatanTeknisDraft, setCatatanTeknisDraft] = useState<string>('');
   const [imageDraftUrl, setImageDraftUrl] = useState<string | undefined>(undefined);
   const [uploadAlert, setUploadAlert] = useState<string | null>(null);
@@ -565,14 +577,30 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       setOutputDraft('');
       setOutcomeDraft('');
       setIsEditingOutputOutcome(false);
+      setKegiatan2NamaDraft('');
+      setKegiatan2LatarDraft('');
+      setKegiatan2DasarDraft('');
+      setKegiatan2PrioritasDraft('');
+      setKegiatan2ManfaatDraft('');
+      setKegiatan2LingkupDraft('');
+      setKegiatan2AnggaranDraft('');
+      setKegiatan2KetAnggaranDraft('');
+      setKegiatan2OutputDraft('');
+      setKegiatan2OutcomeDraft('');
       setCatatanTeknisDraft('');
       return;
     }
     const resolved = resolveProposalTemplateDetails(proposal);
+    const k2 = resolved.kegiatan2Profile;
     setRcDraft(
       formatSkorRc(getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage)
     );
-    setNamaKegiatanUtamaDraft(resolved.namaKegiatanUtama || 'Kegiatan 1');
+    setNamaKegiatanUtamaDraft(
+      resolved.namaKegiatanUtama &&
+        resolved.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+        ? resolved.namaKegiatanUtama
+        : ''
+    );
     setReadinessDraft(
       deriveReadinessFromRcTable(resolved.rcDetails, proposal.readiness, resolved.customRcItems)
     );
@@ -599,6 +627,23 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     setOutputDraft(resolved.outputTambahan ?? '');
     setOutcomeDraft(resolved.outcomeTambahan ?? '');
     setIsEditingOutputOutcome(false);
+    const rawK2Nama = k2.namaKegiatan || resolved.additionalRcTables[0]?.namaKegiatan || '';
+    setKegiatan2NamaDraft(
+      rawK2Nama.trim().toLowerCase() === 'kegiatan 2' ? '' : rawK2Nama
+    );
+    setKegiatan2LatarDraft(k2.latarBelakang ?? '');
+    setKegiatan2DasarDraft(k2.dasarPenugasan ?? '');
+    setKegiatan2PrioritasDraft(k2.prioritasNasional ?? '');
+    setKegiatan2ManfaatDraft(k2.manfaatKegiatan ?? '');
+    setKegiatan2LingkupDraft((k2.lingkupPekerjaan ?? []).join('\n'));
+    setKegiatan2AnggaranDraft(
+      typeof k2.estimasiAnggaranMiliar === 'number'
+        ? formatNumberMiliar(k2.estimasiAnggaranMiliar)
+        : ''
+    );
+    setKegiatan2KetAnggaranDraft(k2.keteranganAnggaran ?? '');
+    setKegiatan2OutputDraft(k2.outputTambahan ?? '');
+    setKegiatan2OutcomeDraft(k2.outcomeTambahan ?? '');
     setCatatanTeknisDraft(proposal.catatanTeknis ?? '');
     setImageDraftUrl(resolved.lokasiGambarUrl);
     setLocationMediaTab(resolved.lokasiGambarUrl ? 'image' : 'map');
@@ -700,9 +745,32 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       customRcDraft
     );
     const liveAdditionalRc = additionalRcDraft.filter(isAdditionalRcSectionPopulated);
+    const parsedK2Anggaran = tryParseNumberFlexible(kegiatan2AnggaranDraft);
+    const liveK2Profile: ProposalProfileKegiatan2 = {
+      namaKegiatan:
+        kegiatan2NamaDraft.trim() ||
+        additionalRcDraft[0]?.namaKegiatan?.trim() ||
+        resolvedDetails.kegiatan2Profile.namaKegiatan ||
+        '',
+      latarBelakang: kegiatan2LatarDraft.trim(),
+      dasarPenugasan: kegiatan2DasarDraft.trim(),
+      prioritasNasional: kegiatan2PrioritasDraft.trim(),
+      manfaatKegiatan: kegiatan2ManfaatDraft.trim(),
+      lingkupPekerjaan: kegiatan2LingkupDraft
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+      ...(parsedK2Anggaran !== null && parsedK2Anggaran >= 0
+        ? { estimasiAnggaranMiliar: Number(parsedK2Anggaran.toFixed(2)) }
+        : {}),
+      keteranganAnggaran: kegiatan2KetAnggaranDraft.trim(),
+      outputTambahan: kegiatan2OutputDraft.trim(),
+      outcomeTambahan: kegiatan2OutcomeDraft.trim(),
+    };
     const liveDetails = {
       ...resolvedDetails,
       namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
+      kegiatan2Profile: liveK2Profile,
       latarBelakang: latarBelakangDraft,
       dasarPenugasan: dasarPenugasanDraft,
       manfaatKegiatan: manfaatKegiatanDraft,
@@ -757,6 +825,16 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     lingkupDraft,
     outputDraft,
     outcomeDraft,
+    kegiatan2NamaDraft,
+    kegiatan2LatarDraft,
+    kegiatan2DasarDraft,
+    kegiatan2PrioritasDraft,
+    kegiatan2ManfaatDraft,
+    kegiatan2LingkupDraft,
+    kegiatan2AnggaranDraft,
+    kegiatan2KetAnggaranDraft,
+    kegiatan2OutputDraft,
+    kegiatan2OutcomeDraft,
     catatanTeknisDraft,
     includeDetailRcInPdf,
     imageDraftUrl,
@@ -914,6 +992,34 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       };
     });
 
+    const buildCurrentKegiatan2Profile = (
+      patch?: Partial<ProposalProfileKegiatan2>
+    ): ProposalProfileKegiatan2 => {
+      const parsedK2Angg = tryParseNumberFlexible(kegiatan2AnggaranDraft);
+      return {
+        namaKegiatan:
+          kegiatan2NamaDraft.trim() ||
+          additionalRcDraft[0]?.namaKegiatan?.trim() ||
+          details.kegiatan2Profile?.namaKegiatan ||
+          '',
+        latarBelakang: kegiatan2LatarDraft.trim(),
+        dasarPenugasan: kegiatan2DasarDraft.trim(),
+        prioritasNasional: kegiatan2PrioritasDraft.trim(),
+        manfaatKegiatan: kegiatan2ManfaatDraft.trim(),
+        lingkupPekerjaan: kegiatan2LingkupDraft
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+        ...(parsedK2Angg !== null && parsedK2Angg >= 0
+          ? { estimasiAnggaranMiliar: Number(parsedK2Angg.toFixed(2)) }
+          : {}),
+        keteranganAnggaran: kegiatan2KetAnggaranDraft.trim(),
+        outputTambahan: kegiatan2OutputDraft.trim(),
+        outcomeTambahan: kegiatan2OutcomeDraft.trim(),
+        ...patch,
+      };
+    };
+
     const nextTemplateDetails: ProposalTemplateDetails = {
       ...(proposal.templateDetails ?? {}),
       provinsi: details.provinsi,
@@ -936,6 +1042,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       linkDataRc: linkDataRcDraft.trim(),
       jumlahPembahasanBpbpk: nextPembahasan,
       namaKegiatanUtama: namaKegiatanUtamaDraft.trim(),
+      kegiatan2Profile: buildCurrentKegiatan2Profile(),
       rcDetails: mergedRcDetails,
       customRcItems: mergedCustomRcItems,
       additionalRcTables: cleanedAdditional,
@@ -965,78 +1072,183 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     triggerRcSaveNotice('Perubahan pada Profil Usulan berhasil disimpan.');
   };
 
+  const getCurrentK2Profile = (
+    override?: Partial<ProposalProfileKegiatan2>
+  ): ProposalProfileKegiatan2 => {
+    const parsedK2Angg = tryParseNumberFlexible(kegiatan2AnggaranDraft);
+    const hasAngg = override && 'estimasiAnggaranMiliar' in override;
+    return {
+      namaKegiatan:
+        kegiatan2NamaDraft.trim() ||
+        additionalRcDraft[0]?.namaKegiatan?.trim() ||
+        details.kegiatan2Profile?.namaKegiatan ||
+        '',
+      latarBelakang: kegiatan2LatarDraft.trim(),
+      dasarPenugasan: kegiatan2DasarDraft.trim(),
+      prioritasNasional: kegiatan2PrioritasDraft.trim(),
+      manfaatKegiatan: kegiatan2ManfaatDraft.trim(),
+      lingkupPekerjaan: kegiatan2LingkupDraft
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+      ...(!hasAngg && parsedK2Angg !== null && parsedK2Angg >= 0
+        ? { estimasiAnggaranMiliar: Number(parsedK2Angg.toFixed(2)) }
+        : {}),
+      keteranganAnggaran: kegiatan2KetAnggaranDraft.trim(),
+      outputTambahan: kegiatan2OutputDraft.trim(),
+      outcomeTambahan: kegiatan2OutcomeDraft.trim(),
+      ...override,
+    };
+  };
+
   const handleSaveGambaranUmum = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    const nextK1Nama = namaKegiatanUtamaDraft.trim();
+    const nextK2Nama = kegiatan2NamaDraft.trim();
     const nextLatar = latarBelakangDraft.trim();
     const nextDasar = dasarPenugasanDraft.trim();
+    const nextK2Latar = kegiatan2LatarDraft.trim();
+    const nextK2Dasar = kegiatan2DasarDraft.trim();
+    setNamaKegiatanUtamaDraft(nextK1Nama);
+    setKegiatan2NamaDraft(nextK2Nama);
     setLatarBelakangDraft(nextLatar);
     setDasarPenugasanDraft(nextDasar);
+    setKegiatan2LatarDraft(nextK2Latar);
+    setKegiatan2DasarDraft(nextK2Dasar);
     setIsEditingGambaran(false);
     const updated = buildUpdatedProposalFromPreview({
+      namaKegiatanUtama: nextK1Nama,
       latarBelakang: nextLatar,
       dasarPenugasan: nextDasar,
+      kegiatan2Profile: getCurrentK2Profile({
+        namaKegiatan: nextK2Nama,
+        latarBelakang: nextK2Latar,
+        dasarPenugasan: nextK2Dasar,
+      }),
     });
     onSaveProposal(updated);
-    triggerRcSaveNotice('Perubahan Gambaran Umum berhasil disimpan.');
+    triggerRcSaveNotice('Perubahan Gambaran Umum (Kegiatan 1 & 2) berhasil disimpan.');
   };
 
   const handleSaveUrgensiStrategis = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    const nextK1Nama = namaKegiatanUtamaDraft.trim();
+    const nextK2Nama = kegiatan2NamaDraft.trim();
     const nextPn = prioritasNasionalDraft.trim();
     const nextManfaat = manfaatKegiatanDraft.trim();
+    const nextK2Pn = kegiatan2PrioritasDraft.trim();
+    const nextK2Manfaat = kegiatan2ManfaatDraft.trim();
+    setNamaKegiatanUtamaDraft(nextK1Nama);
+    setKegiatan2NamaDraft(nextK2Nama);
     setPrioritasNasionalDraft(nextPn);
     setManfaatKegiatanDraft(nextManfaat);
+    setKegiatan2PrioritasDraft(nextK2Pn);
+    setKegiatan2ManfaatDraft(nextK2Manfaat);
     setIsEditingUrgensi(false);
     const updated = buildUpdatedProposalFromPreview({
+      namaKegiatanUtama: nextK1Nama,
       manfaatKegiatan: nextManfaat,
+      kegiatan2Profile: getCurrentK2Profile({
+        namaKegiatan: nextK2Nama,
+        prioritasNasional: nextK2Pn,
+        manfaatKegiatan: nextK2Manfaat,
+      }),
     });
     onSaveProposal({
       ...updated,
       prioritasNasional: nextPn,
     });
-    triggerRcSaveNotice('Perubahan Urgensi Strategis berhasil disimpan.');
+    triggerRcSaveNotice('Perubahan Urgensi Strategis (Kegiatan 1 & 2) berhasil disimpan.');
   };
 
   const handleSaveLingkupPekerjaan = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    const nextK1Nama = namaKegiatanUtamaDraft.trim();
+    const nextK2Nama = kegiatan2NamaDraft.trim();
     const cleanedLines = lingkupDraft
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
+    const cleanedK2Lines = kegiatan2LingkupDraft
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    setNamaKegiatanUtamaDraft(nextK1Nama);
+    setKegiatan2NamaDraft(nextK2Nama);
     setLingkupDraft(cleanedLines.join('\n'));
+    setKegiatan2LingkupDraft(cleanedK2Lines.join('\n'));
     setIsEditingLingkup(false);
     const updated = buildUpdatedProposalFromPreview({
+      namaKegiatanUtama: nextK1Nama,
       lingkupPekerjaan: cleanedLines,
+      kegiatan2Profile: getCurrentK2Profile({
+        namaKegiatan: nextK2Nama,
+        lingkupPekerjaan: cleanedK2Lines,
+      }),
     });
     onSaveProposal(updated);
-    triggerRcSaveNotice('Perubahan Lingkup Pekerjaan berhasil disimpan.');
+    triggerRcSaveNotice('Perubahan Lingkup Pekerjaan (Kegiatan 1 & 2) berhasil disimpan.');
   };
 
   const handleSaveKeteranganAnggaran = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    const nextK1Nama = namaKegiatanUtamaDraft.trim();
+    const nextK2Nama = kegiatan2NamaDraft.trim();
     const trimmedNext = keteranganAnggaranDraft.trim();
+    const trimmedK2Ket = kegiatan2KetAnggaranDraft.trim();
+    const parsedK2Angg = tryParseNumberFlexible(kegiatan2AnggaranDraft);
+    const nextK2Angg =
+      parsedK2Angg !== null && parsedK2Angg >= 0
+        ? Number(parsedK2Angg.toFixed(2))
+        : undefined;
+    setNamaKegiatanUtamaDraft(nextK1Nama);
+    setKegiatan2NamaDraft(nextK2Nama);
     setKeteranganAnggaranDraft(trimmedNext);
+    setKegiatan2KetAnggaranDraft(trimmedK2Ket);
+    setKegiatan2AnggaranDraft(
+      nextK2Angg !== undefined ? formatNumberMiliar(nextK2Angg) : ''
+    );
     setIsEditingAnggaran(false);
     const updated = buildUpdatedProposalFromPreview({
+      namaKegiatanUtama: nextK1Nama,
       keteranganAnggaran: trimmedNext,
+      kegiatan2Profile: getCurrentK2Profile({
+        namaKegiatan: nextK2Nama,
+        estimasiAnggaranMiliar: nextK2Angg,
+        keteranganAnggaran: trimmedK2Ket,
+      }),
     });
     onSaveProposal(updated);
-    triggerRcSaveNotice('Perubahan Kebutuhan Anggaran berhasil disimpan.');
+    triggerRcSaveNotice('Perubahan Kebutuhan Anggaran (Kegiatan 1 & 2) berhasil disimpan.');
   };
 
   const handleSaveOutputOutcome = () => {
     if (!allowManageCurrent || !onSaveProposal) return;
+    const nextK1Nama = namaKegiatanUtamaDraft.trim();
+    const nextK2Nama = kegiatan2NamaDraft.trim();
     const nextOut = outputDraft.trim();
     const nextOutcome = outcomeDraft.trim();
+    const nextK2Out = kegiatan2OutputDraft.trim();
+    const nextK2Outcome = kegiatan2OutcomeDraft.trim();
+    setNamaKegiatanUtamaDraft(nextK1Nama);
+    setKegiatan2NamaDraft(nextK2Nama);
     setOutputDraft(nextOut);
     setOutcomeDraft(nextOutcome);
+    setKegiatan2OutputDraft(nextK2Out);
+    setKegiatan2OutcomeDraft(nextK2Outcome);
     setIsEditingOutputOutcome(false);
     const updated = buildUpdatedProposalFromPreview({
+      namaKegiatanUtama: nextK1Nama,
       outputTambahan: nextOut,
       outcomeTambahan: nextOutcome,
+      kegiatan2Profile: getCurrentK2Profile({
+        namaKegiatan: nextK2Nama,
+        outputTambahan: nextK2Out,
+        outcomeTambahan: nextK2Outcome,
+      }),
     });
     onSaveProposal(updated);
-    triggerRcSaveNotice('Perubahan Output & Outcome berhasil disimpan.');
+    triggerRcSaveNotice('Perubahan Output & Outcome (Kegiatan 1 & 2) berhasil disimpan.');
   };
 
   const handleRcCellChange = (
@@ -1310,25 +1522,55 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       <div class="card">
         <div class="card-title">Gambaran Umum</div>
         <div class="card-body" style="font-size:12.5px;line-height:1.55;">
+          ${
+            details.kegiatan2Profile?.latarBelakang || details.kegiatan2Profile?.dasarPenugasan
+              ? `<div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(1, details.namaKegiatanUtama).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div>`
+              : ''
+          }
           <ul>
             <li><strong>Latar belakang:</strong> ${details.latarBelakang}</li>
             <li><strong>Dasar penugasan:</strong> ${details.dasarPenugasan}</li>
           </ul>
+          ${
+            details.kegiatan2Profile?.latarBelakang || details.kegiatan2Profile?.dasarPenugasan
+              ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;"><div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(2, details.kegiatan2Profile?.namaKegiatan).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div><ul>${details.kegiatan2Profile.latarBelakang ? `<li><strong>Latar belakang:</strong> ${details.kegiatan2Profile.latarBelakang}</li>` : ''}${details.kegiatan2Profile.dasarPenugasan ? `<li><strong>Dasar penugasan:</strong> ${details.kegiatan2Profile.dasarPenugasan}</li>` : ''}</ul></div>`
+              : ''
+          }
         </div>
       </div>
       <div class="card">
         <div class="card-title">Urgensi Strategis</div>
         <div class="card-body">
+          ${
+            details.kegiatan2Profile?.prioritasNasional || details.kegiatan2Profile?.manfaatKegiatan
+              ? `<div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(1, details.namaKegiatanUtama).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div>`
+              : ''
+          }
           <ul>
             <li>${proposal.prioritasNasional}</li>
             <li>${details.manfaatKegiatan}</li>
           </ul>
+          ${
+            details.kegiatan2Profile?.prioritasNasional || details.kegiatan2Profile?.manfaatKegiatan
+              ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;"><div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(2, details.kegiatan2Profile?.namaKegiatan).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div><ul>${details.kegiatan2Profile.prioritasNasional ? `<li>${details.kegiatan2Profile.prioritasNasional}</li>` : ''}${details.kegiatan2Profile.manfaatKegiatan ? `<li>${details.kegiatan2Profile.manfaatKegiatan}</li>` : ''}</ul></div>`
+              : ''
+          }
         </div>
       </div>
       <div class="card">
         <div class="card-title">Lingkup Pekerjaan</div>
         <div class="card-body">
+          ${
+            (details.kegiatan2Profile?.lingkupPekerjaan ?? []).length > 0
+              ? `<div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(1, details.namaKegiatanUtama).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div>`
+              : ''
+          }
           <ul style="list-style:none;padding-left:0;">${lingkupHtml}</ul>
+          ${
+            (details.kegiatan2Profile?.lingkupPekerjaan ?? []).length > 0
+              ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;"><div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;">${formatKegiatanHeading(2, details.kegiatan2Profile?.namaKegiatan).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div><ul style="list-style:none;padding-left:0;">${(details.kegiatan2Profile.lingkupPekerjaan ?? []).map((item) => `<li style="margin-bottom:4px;">&#9744; ${item}</li>`).join('')}</ul></div>`
+              : ''
+          }
         </div>
       </div>
     </div>
@@ -1336,7 +1578,12 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       <div class="card">
         <div class="card-title">Kebutuhan Anggaran</div>
         <div class="card-body" style="font-size:12.5px;line-height:1.6;">
-          <div>Estimasi total kebutuhan anggaran sebesar <strong>Rp ${formatNumberMiliar(totalPagu)} Miliar</strong> (${(
+          <div>${
+            typeof details.kegiatan2Profile?.estimasiAnggaranMiliar === 'number' ||
+            details.kegiatan2Profile?.keteranganAnggaran
+              ? `<strong>${formatKegiatanHeading(1, details.namaKegiatanUtama).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</strong> — `
+              : ''
+          }Estimasi anggaran <strong>Rp ${formatNumberMiliar(totalPagu)} Miliar</strong> (${(
             keteranganAnggaranDraft.trim() ||
             `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
           )
@@ -1344,19 +1591,49 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')})</div>
+          ${
+            typeof details.kegiatan2Profile?.estimasiAnggaranMiliar === 'number' ||
+            details.kegiatan2Profile?.keteranganAnggaran
+              ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;"><strong>${formatKegiatanHeading(2, details.kegiatan2Profile?.namaKegiatan).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</strong> — ${
+                  typeof details.kegiatan2Profile?.estimasiAnggaranMiliar === 'number'
+                    ? `Estimasi anggaran <strong>Rp ${formatNumberMiliar(details.kegiatan2Profile.estimasiAnggaranMiliar)} Miliar</strong>`
+                    : ''
+                }${
+                  details.kegiatan2Profile?.keteranganAnggaran
+                    ? ` (${details.kegiatan2Profile.keteranganAnggaran
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')})`
+                    : ''
+                }</div>`
+              : ''
+          }
         </div>
       </div>
       <div class="card">
         <div class="card-title">Output &amp; Outcome</div>
-        <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12.5px;line-height:1.6;">
-          <div>
-            <strong>Output</strong>
-            ${details.outputTambahan ? `<div>&#10070; ${details.outputTambahan}</div>` : '<div>&#10070; —</div>'}
+        <div class="card-body" style="font-size:12.5px;line-height:1.6;">
+          ${
+            details.kegiatan2Profile?.outputTambahan || details.kegiatan2Profile?.outcomeTambahan
+              ? `<div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;margin-bottom:4px;">${formatKegiatanHeading(1, details.namaKegiatanUtama).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div>`
+              : ''
+          }
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div>
+              <strong>Output</strong>
+              ${details.outputTambahan ? `<div>&#10070; ${details.outputTambahan}</div>` : '<div>&#10070; —</div>'}
+            </div>
+            <div>
+              <strong>Outcome</strong>
+              ${details.outcomeTambahan ? `<div>&#10070; ${details.outcomeTambahan}</div>` : '<div>&#10070; —</div>'}
+            </div>
           </div>
-          <div>
-            <strong>Outcome</strong>
-            ${details.outcomeTambahan ? `<div>&#10070; ${details.outcomeTambahan}</div>` : '<div>&#10070; —</div>'}
-          </div>
+          ${
+            details.kegiatan2Profile?.outputTambahan || details.kegiatan2Profile?.outcomeTambahan
+              ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;"><div style="font-weight:700;color:#061459;font-size:11px;text-transform:uppercase;margin-bottom:4px;">${formatKegiatanHeading(2, details.kegiatan2Profile?.namaKegiatan).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div><strong>Output</strong><div>&#10070; ${details.kegiatan2Profile.outputTambahan || '—'}</div></div><div><strong>Outcome</strong><div>&#10070; ${details.kegiatan2Profile.outcomeTambahan || '—'}</div></div></div></div>`
+              : ''
+          }
         </div>
       </div>
     </div>
@@ -1765,8 +2042,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setNamaKegiatanUtamaDraft(
+                        details.namaKegiatanUtama &&
+                          details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                          ? details.namaKegiatanUtama
+                          : ''
+                      );
+                      setKegiatan2NamaDraft(
+                        details.kegiatan2Profile.namaKegiatan &&
+                          details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                          ? details.kegiatan2Profile.namaKegiatan
+                          : ''
+                      );
                       setLatarBelakangDraft(details.latarBelakang ?? '');
                       setDasarPenugasanDraft(details.dasarPenugasan ?? '');
+                      setKegiatan2LatarDraft(details.kegiatan2Profile.latarBelakang ?? '');
+                      setKegiatan2DasarDraft(details.kegiatan2Profile.dasarPenugasan ?? '');
                       setIsEditingGambaran(true);
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
@@ -1778,37 +2069,105 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
               </div>
               <div className="p-4 text-xs text-slate-700 leading-relaxed flex-1 flex flex-col">
                 {isEditingGambaran && allowManageCurrent ? (
-                  <div className="space-y-2.5 print:hidden">
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                        Latar Belakang
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={latarBelakangDraft}
-                        onChange={(e) => setLatarBelakangDraft(e.target.value)}
-                        placeholder="Jelaskan latar belakang pelaksanaan kegiatan..."
-                        className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                      />
+                  <div className="space-y-3 print:hidden">
+                    <div className="p-2.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8] space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 1 :
+                        </label>
+                        <input
+                          type="text"
+                          value={namaKegiatanUtamaDraft}
+                          onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 1..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Latar Belakang
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={latarBelakangDraft}
+                          onChange={(e) => setLatarBelakangDraft(e.target.value)}
+                          placeholder="Jelaskan latar belakang Kegiatan 1..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Dasar Penugasan
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={dasarPenugasanDraft}
+                          onChange={(e) => setDasarPenugasanDraft(e.target.value)}
+                          placeholder="Dasar penugasan Kegiatan 1..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                        Dasar Penugasan
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={dasarPenugasanDraft}
-                        onChange={(e) => setDasarPenugasanDraft(e.target.value)}
-                        placeholder="Dasar penugasan atau arahan strategis..."
-                        className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                      />
+
+                    <div className="p-2.5 rounded-lg bg-amber-50/40 border border-[#E89611]/50 space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 2 :
+                        </label>
+                        <input
+                          type="text"
+                          value={kegiatan2NamaDraft}
+                          onChange={(e) => setKegiatan2NamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 2..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Latar Belakang
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={kegiatan2LatarDraft}
+                          onChange={(e) => setKegiatan2LatarDraft(e.target.value)}
+                          placeholder="Jelaskan latar belakang Kegiatan 2..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Dasar Penugasan
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={kegiatan2DasarDraft}
+                          onChange={(e) => setKegiatan2DasarDraft(e.target.value)}
+                          placeholder="Dasar penugasan Kegiatan 2..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
                     </div>
+
                     <div className="flex items-center justify-end gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={() => {
+                          setNamaKegiatanUtamaDraft(
+                            details.namaKegiatanUtama &&
+                              details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                              ? details.namaKegiatanUtama
+                              : ''
+                          );
+                          setKegiatan2NamaDraft(
+                            details.kegiatan2Profile.namaKegiatan &&
+                              details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                              ? details.kegiatan2Profile.namaKegiatan
+                              : ''
+                          );
                           setLatarBelakangDraft(details.latarBelakang ?? '');
                           setDasarPenugasanDraft(details.dasarPenugasan ?? '');
+                          setKegiatan2LatarDraft(details.kegiatan2Profile.latarBelakang ?? '');
+                          setKegiatan2DasarDraft(details.kegiatan2Profile.dasarPenugasan ?? '');
                           setIsEditingGambaran(false);
                         }}
                         className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
@@ -1825,21 +2184,51 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-slate-600">Informasi umum pelaksanaan kegiatan:</p>
-                    <ul className="list-disc pl-4 space-y-1.5">
-                      <li>
-                        <span className="font-semibold text-slate-800">Latar belakang: </span>
-                        <span>{details.latarBelakang || '—'}</span>
-                      </li>
-                      <li>
-                        <span className="font-semibold text-slate-800">Dasar penugasan: </span>
-                        <span>{details.dasarPenugasan || '—'}</span>
-                      </li>
-                    </ul>
-                  </div>
-                )}
+                ) : (() => {
+                    const hasK2Gambaran = Boolean(
+                      details.kegiatan2Profile.latarBelakang ||
+                        details.kegiatan2Profile.dasarPenugasan
+                    );
+                    return (
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          {hasK2Gambaran && (
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(1, details.namaKegiatanUtama)}
+                            </div>
+                          )}
+                          <ul className="list-disc pl-4 space-y-1">
+                            <li>
+                              <span className="font-semibold text-slate-800">Latar belakang: </span>
+                              <span>{details.latarBelakang || '—'}</span>
+                            </li>
+                            <li>
+                              <span className="font-semibold text-slate-800">Dasar penugasan: </span>
+                              <span>{details.dasarPenugasan || '—'}</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        {hasK2Gambaran && (
+                          <div className="pt-2 border-t border-dashed border-[#C7D3E8] space-y-1">
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(2, details.kegiatan2Profile.namaKegiatan)}
+                            </div>
+                            <ul className="list-disc pl-4 space-y-1">
+                              <li>
+                                <span className="font-semibold text-slate-800">Latar belakang: </span>
+                                <span>{details.kegiatan2Profile.latarBelakang || '—'}</span>
+                              </li>
+                              <li>
+                                <span className="font-semibold text-slate-800">Dasar penugasan: </span>
+                                <span>{details.kegiatan2Profile.dasarPenugasan || '—'}</span>
+                              </li>
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
 
@@ -1856,8 +2245,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setNamaKegiatanUtamaDraft(
+                        details.namaKegiatanUtama &&
+                          details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                          ? details.namaKegiatanUtama
+                          : ''
+                      );
+                      setKegiatan2NamaDraft(
+                        details.kegiatan2Profile.namaKegiatan &&
+                          details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                          ? details.kegiatan2Profile.namaKegiatan
+                          : ''
+                      );
                       setPrioritasNasionalDraft(proposal.prioritasNasional ?? '');
                       setManfaatKegiatanDraft(details.manfaatKegiatan ?? '');
+                      setKegiatan2PrioritasDraft(details.kegiatan2Profile.prioritasNasional ?? '');
+                      setKegiatan2ManfaatDraft(details.kegiatan2Profile.manfaatKegiatan ?? '');
                       setIsEditingUrgensi(true);
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
@@ -1869,37 +2272,105 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
               </div>
               <div className="p-4 flex-1 flex flex-col">
                 {isEditingUrgensi && allowManageCurrent ? (
-                  <div className="space-y-2.5 print:hidden">
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                        Dukungan PN / PKPN / Prioritas
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={prioritasNasionalDraft}
-                        onChange={(e) => setPrioritasNasionalDraft(e.target.value)}
-                        placeholder="Jelaskan dukungan terhadap PN / PKPN / prioritas..."
-                        className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                      />
+                  <div className="space-y-3 print:hidden">
+                    <div className="p-2.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8] space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 1 :
+                        </label>
+                        <input
+                          type="text"
+                          value={namaKegiatanUtamaDraft}
+                          onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 1..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Dukungan PN / PKPN / Prioritas
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={prioritasNasionalDraft}
+                          onChange={(e) => setPrioritasNasionalDraft(e.target.value)}
+                          placeholder="Dukungan prioritas Kegiatan 1..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Manfaat Kegiatan
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={manfaatKegiatanDraft}
+                          onChange={(e) => setManfaatKegiatanDraft(e.target.value)}
+                          placeholder="Manfaat langsung Kegiatan 1..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                        Manfaat Kegiatan
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={manfaatKegiatanDraft}
-                        onChange={(e) => setManfaatKegiatanDraft(e.target.value)}
-                        placeholder="Jelaskan manfaat langsung kegiatan..."
-                        className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                      />
+
+                    <div className="p-2.5 rounded-lg bg-amber-50/40 border border-[#E89611]/50 space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 2 :
+                        </label>
+                        <input
+                          type="text"
+                          value={kegiatan2NamaDraft}
+                          onChange={(e) => setKegiatan2NamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 2..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Dukungan PN / PKPN / Prioritas
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={kegiatan2PrioritasDraft}
+                          onChange={(e) => setKegiatan2PrioritasDraft(e.target.value)}
+                          placeholder="Dukungan prioritas Kegiatan 2..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Manfaat Kegiatan
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={kegiatan2ManfaatDraft}
+                          onChange={(e) => setKegiatan2ManfaatDraft(e.target.value)}
+                          placeholder="Manfaat langsung Kegiatan 2..."
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
                     </div>
+
                     <div className="flex items-center justify-end gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={() => {
+                          setNamaKegiatanUtamaDraft(
+                            details.namaKegiatanUtama &&
+                              details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                              ? details.namaKegiatanUtama
+                              : ''
+                          );
+                          setKegiatan2NamaDraft(
+                            details.kegiatan2Profile.namaKegiatan &&
+                              details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                              ? details.kegiatan2Profile.namaKegiatan
+                              : ''
+                          );
                           setPrioritasNasionalDraft(proposal.prioritasNasional ?? '');
                           setManfaatKegiatanDraft(details.manfaatKegiatan ?? '');
+                          setKegiatan2PrioritasDraft(details.kegiatan2Profile.prioritasNasional ?? '');
+                          setKegiatan2ManfaatDraft(details.kegiatan2Profile.manfaatKegiatan ?? '');
                           setIsEditingUrgensi(false);
                         }}
                         className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
@@ -1916,20 +2387,55 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <ul className="list-disc pl-4 space-y-2 text-xs text-slate-700 leading-relaxed">
-                    <li>
-                      <span className="font-semibold text-slate-800">
-                        Dukungan PN / PKPN / Prioritas:{' '}
-                      </span>
-                      <span>{proposal.prioritasNasional || '—'}</span>
-                    </li>
-                    <li>
-                      <span className="font-semibold text-slate-800">Manfaat kegiatan: </span>
-                      <span>{details.manfaatKegiatan || '—'}</span>
-                    </li>
-                  </ul>
-                )}
+                ) : (() => {
+                    const hasK2Urgensi = Boolean(
+                      details.kegiatan2Profile.prioritasNasional ||
+                        details.kegiatan2Profile.manfaatKegiatan
+                    );
+                    return (
+                      <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+                        <div className="space-y-1">
+                          {hasK2Urgensi && (
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(1, details.namaKegiatanUtama)}
+                            </div>
+                          )}
+                          <ul className="list-disc pl-4 space-y-1">
+                            <li>
+                              <span className="font-semibold text-slate-800">
+                                Dukungan PN / PKPN / Prioritas:{' '}
+                              </span>
+                              <span>{proposal.prioritasNasional || '—'}</span>
+                            </li>
+                            <li>
+                              <span className="font-semibold text-slate-800">Manfaat kegiatan: </span>
+                              <span>{details.manfaatKegiatan || '—'}</span>
+                            </li>
+                          </ul>
+                        </div>
+
+                        {hasK2Urgensi && (
+                          <div className="pt-2 border-t border-dashed border-[#C7D3E8] space-y-1">
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(2, details.kegiatan2Profile.namaKegiatan)}
+                            </div>
+                            <ul className="list-disc pl-4 space-y-1">
+                              <li>
+                                <span className="font-semibold text-slate-800">
+                                  Dukungan PN / PKPN / Prioritas:{' '}
+                                </span>
+                                <span>{details.kegiatan2Profile.prioritasNasional || '—'}</span>
+                              </li>
+                              <li>
+                                <span className="font-semibold text-slate-800">Manfaat kegiatan: </span>
+                                <span>{details.kegiatan2Profile.manfaatKegiatan || '—'}</span>
+                              </li>
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
 
@@ -1946,7 +2452,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setNamaKegiatanUtamaDraft(
+                        details.namaKegiatanUtama &&
+                          details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                          ? details.namaKegiatanUtama
+                          : ''
+                      );
+                      setKegiatan2NamaDraft(
+                        details.kegiatan2Profile.namaKegiatan &&
+                          details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                          ? details.kegiatan2Profile.namaKegiatan
+                          : ''
+                      );
                       setLingkupDraft((details.lingkupPekerjaan ?? []).join('\n'));
+                      setKegiatan2LingkupDraft(
+                        (details.kegiatan2Profile.lingkupPekerjaan ?? []).join('\n')
+                      );
                       setIsEditingLingkup(true);
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
@@ -1958,22 +2479,77 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
               </div>
               <div className="p-4 flex-1 flex flex-col">
                 {isEditingLingkup && allowManageCurrent ? (
-                  <div className="space-y-2.5 print:hidden">
-                    <label className="block text-[11px] font-bold text-[#061459]">
-                      Rincian Lingkup (1 baris per poin)
-                    </label>
-                    <textarea
-                      rows={5}
-                      value={lingkupDraft}
-                      onChange={(e) => setLingkupDraft(e.target.value)}
-                      placeholder="Tulis rincian lingkup pekerjaan..."
-                      className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                    />
+                  <div className="space-y-3 print:hidden">
+                    <div className="p-2.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8] space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 1 :
+                        </label>
+                        <input
+                          type="text"
+                          value={namaKegiatanUtamaDraft}
+                          onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                          placeholder="Nama Kegiatan 1..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Rincian (1 baris/poin)
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={lingkupDraft}
+                        onChange={(e) => setLingkupDraft(e.target.value)}
+                        placeholder="Rincian lingkup Kegiatan 1..."
+                        className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                      />
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-amber-50/40 border border-[#E89611]/50 space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 2 :
+                        </label>
+                        <input
+                          type="text"
+                          value={kegiatan2NamaDraft}
+                          onChange={(e) => setKegiatan2NamaDraft(e.target.value)}
+                          placeholder="Nama Kegiatan 2..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Rincian (1 baris/poin)
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={kegiatan2LingkupDraft}
+                        onChange={(e) => setKegiatan2LingkupDraft(e.target.value)}
+                        placeholder="Rincian lingkup Kegiatan 2..."
+                        className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                      />
+                    </div>
+
                     <div className="flex items-center justify-end gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={() => {
+                          setNamaKegiatanUtamaDraft(
+                            details.namaKegiatanUtama &&
+                              details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                              ? details.namaKegiatanUtama
+                              : ''
+                          );
+                          setKegiatan2NamaDraft(
+                            details.kegiatan2Profile.namaKegiatan &&
+                              details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                              ? details.kegiatan2Profile.namaKegiatan
+                              : ''
+                          );
                           setLingkupDraft((details.lingkupPekerjaan ?? []).join('\n'));
+                          setKegiatan2LingkupDraft(
+                            (details.kegiatan2Profile.lingkupPekerjaan ?? []).join('\n')
+                          );
                           setIsEditingLingkup(false);
                         }}
                         className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
@@ -1990,20 +2566,48 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <ul className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
-                    {details.lingkupPekerjaan.length > 0 ? (
-                      details.lingkupPekerjaan.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <Square className="w-3.5 h-3.5 text-[#061459]/70 shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </li>
-                      ))
-                    ) : (
-                      <li className="text-slate-400 italic">Belum ada rincian lingkup pekerjaan.</li>
-                    )}
-                  </ul>
-                )}
+                ) : (() => {
+                    const hasK2Lingkup = (details.kegiatan2Profile.lingkupPekerjaan ?? []).length > 0;
+                    return (
+                      <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+                        <div className="space-y-1.5">
+                          {hasK2Lingkup && (
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(1, details.namaKegiatanUtama)}
+                            </div>
+                          )}
+                          <ul className="space-y-1">
+                            {details.lingkupPekerjaan.length > 0 ? (
+                              details.lingkupPekerjaan.map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-2">
+                                  <Square className="w-3.5 h-3.5 text-[#061459]/70 shrink-0 mt-0.5" />
+                                  <span>{item}</span>
+                                </li>
+                              ))
+                            ) : (
+                              <li className="text-slate-400 italic">Belum ada rincian.</li>
+                            )}
+                          </ul>
+                        </div>
+
+                        {hasK2Lingkup && (
+                          <div className="pt-2 border-t border-dashed border-[#C7D3E8] space-y-1.5">
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide">
+                              {formatKegiatanHeading(2, details.kegiatan2Profile.namaKegiatan)}
+                            </div>
+                            <ul className="space-y-1">
+                              {(details.kegiatan2Profile.lingkupPekerjaan ?? []).map((item, idx) => (
+                                <li key={`k2-lingkup-${idx}`} className="flex items-start gap-2">
+                                  <Square className="w-3.5 h-3.5 text-[#E89611] shrink-0 mt-0.5" />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
           </div>
@@ -2023,7 +2627,27 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setNamaKegiatanUtamaDraft(
+                        details.namaKegiatanUtama &&
+                          details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                          ? details.namaKegiatanUtama
+                          : ''
+                      );
+                      setKegiatan2NamaDraft(
+                        details.kegiatan2Profile.namaKegiatan &&
+                          details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                          ? details.kegiatan2Profile.namaKegiatan
+                          : ''
+                      );
                       setKeteranganAnggaranDraft(details.keteranganAnggaran ?? '');
+                      setKegiatan2AnggaranDraft(
+                        typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number'
+                          ? formatNumberMiliar(details.kegiatan2Profile.estimasiAnggaranMiliar)
+                          : ''
+                      );
+                      setKegiatan2KetAnggaranDraft(
+                        details.kegiatan2Profile.keteranganAnggaran ?? ''
+                      );
                       setIsEditingAnggaran(true);
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
@@ -2033,42 +2657,112 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   </button>
                 )}
               </div>
-              <div className="p-4 text-xs text-slate-700 leading-relaxed flex flex-col justify-center gap-2 flex-1">
-                <p>
-                  Estimasi total kebutuhan anggaran sebesar{' '}
-                  <strong className="font-mono text-[#061459]">
-                    Rp {formatNumberMiliar(totalPagu)} Miliar
-                  </strong>{' '}
-                  {!isEditingAnggaran && (
-                    <span className="text-slate-500">
-                      (
-                      {details.keteranganAnggaran?.trim() ||
-                        `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
-                      )
-                    </span>
-                  )}
-                </p>
-                {isEditingAnggaran && allowManageCurrent && (
-                  <div className="space-y-2 print:hidden">
-                    <label
-                      htmlFor={`ket-anggaran-${proposal.id}`}
-                      className="block text-[11px] font-bold text-[#061459]"
-                    >
-                      Keterangan Anggaran
-                    </label>
-                    <input
-                      id={`ket-anggaran-${proposal.id}`}
-                      type="text"
-                      value={keteranganAnggaranDraft}
-                      onChange={(e) => setKeteranganAnggaranDraft(e.target.value)}
-                      placeholder={`${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
-                      className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                    />
+              <div className="p-4 text-xs text-slate-700 leading-relaxed flex flex-col justify-center gap-3 flex-1">
+                {isEditingAnggaran && allowManageCurrent ? (
+                  <div className="space-y-3 print:hidden">
+                    <div className="p-2.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8] space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                          <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                            Kegiatan 1 :
+                          </label>
+                          <input
+                            type="text"
+                            value={namaKegiatanUtamaDraft}
+                            onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                            placeholder="Isi nama Kegiatan 1..."
+                            className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-[#061459] shrink-0">
+                          Rp {formatNumberMiliar(totalPagu)} Miliar
+                        </span>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`ket-anggaran-${proposal.id}`}
+                          className="block text-[11px] font-semibold text-slate-700 mb-1"
+                        >
+                          Keterangan Anggaran Kegiatan 1
+                        </label>
+                        <input
+                          id={`ket-anggaran-${proposal.id}`}
+                          type="text"
+                          value={keteranganAnggaranDraft}
+                          onChange={(e) => setKeteranganAnggaranDraft(e.target.value)}
+                          placeholder={`${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-amber-50/40 border border-[#E89611]/50 space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 2 :
+                        </label>
+                        <input
+                          type="text"
+                          value={kegiatan2NamaDraft}
+                          onChange={(e) => setKegiatan2NamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 2..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div className="sm:col-span-5">
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Estimasi (Rp Miliar)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={kegiatan2AnggaranDraft}
+                            onChange={(e) => setKegiatan2AnggaranDraft(e.target.value)}
+                            placeholder="Contoh: 12,5"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono text-slate-800 bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                        <div className="sm:col-span-7">
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Keterangan Anggaran Kegiatan 2
+                          </label>
+                          <input
+                            type="text"
+                            value={kegiatan2KetAnggaranDraft}
+                            onChange={(e) => setKegiatan2KetAnggaranDraft(e.target.value)}
+                            placeholder="Sumber dana / tahun anggaran..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="flex items-center justify-end gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={() => {
+                          setNamaKegiatanUtamaDraft(
+                            details.namaKegiatanUtama &&
+                              details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                              ? details.namaKegiatanUtama
+                              : ''
+                          );
+                          setKegiatan2NamaDraft(
+                            details.kegiatan2Profile.namaKegiatan &&
+                              details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                              ? details.kegiatan2Profile.namaKegiatan
+                              : ''
+                          );
                           setKeteranganAnggaranDraft(details.keteranganAnggaran ?? '');
+                          setKegiatan2AnggaranDraft(
+                            typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number'
+                              ? formatNumberMiliar(details.kegiatan2Profile.estimasiAnggaranMiliar)
+                              : ''
+                          );
+                          setKegiatan2KetAnggaranDraft(
+                            details.kegiatan2Profile.keteranganAnggaran ?? ''
+                          );
                           setIsEditingAnggaran(false);
                         }}
                         className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
@@ -2085,7 +2779,64 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                       </button>
                     </div>
                   </div>
-                )}
+                ) : (() => {
+                    const hasK2Anggaran = Boolean(
+                      typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number' ||
+                        details.kegiatan2Profile.keteranganAnggaran
+                    );
+                    return (
+                      <div className="space-y-3">
+                        <div>
+                          {hasK2Anggaran && (
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide mb-0.5">
+                              {formatKegiatanHeading(1, details.namaKegiatanUtama)}
+                            </div>
+                          )}
+                          <p>
+                            Estimasi kebutuhan anggaran sebesar{' '}
+                            <strong className="font-mono text-[#061459]">
+                              Rp {formatNumberMiliar(totalPagu)} Miliar
+                            </strong>{' '}
+                            <span className="text-slate-500">
+                              (
+                              {details.keteranganAnggaran?.trim() ||
+                                `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
+                              )
+                            </span>
+                          </p>
+                        </div>
+
+                        {hasK2Anggaran && (
+                          <div className="pt-2 border-t border-dashed border-[#C7D3E8]">
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide mb-0.5">
+                              {formatKegiatanHeading(2, details.kegiatan2Profile.namaKegiatan)}
+                            </div>
+                            <p>
+                              {typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number' ? (
+                                <>
+                                  Estimasi kebutuhan anggaran sebesar{' '}
+                                  <strong className="font-mono text-[#061459]">
+                                    Rp {formatNumberMiliar(details.kegiatan2Profile.estimasiAnggaranMiliar)} Miliar
+                                  </strong>
+                                </>
+                              ) : null}
+                              {details.kegiatan2Profile.keteranganAnggaran ? (
+                                <span className="text-slate-500">
+                                  {typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number'
+                                    ? ' ('
+                                    : ''}
+                                  {details.kegiatan2Profile.keteranganAnggaran}
+                                  {typeof details.kegiatan2Profile.estimasiAnggaranMiliar === 'number'
+                                    ? ')'
+                                    : ''}
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
 
@@ -2102,8 +2853,22 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setNamaKegiatanUtamaDraft(
+                        details.namaKegiatanUtama &&
+                          details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                          ? details.namaKegiatanUtama
+                          : ''
+                      );
+                      setKegiatan2NamaDraft(
+                        details.kegiatan2Profile.namaKegiatan &&
+                          details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                          ? details.kegiatan2Profile.namaKegiatan
+                          : ''
+                      );
                       setOutputDraft(details.outputTambahan ?? '');
                       setOutcomeDraft(details.outcomeTambahan ?? '');
+                      setKegiatan2OutputDraft(details.kegiatan2Profile.outputTambahan ?? '');
+                      setKegiatan2OutcomeDraft(details.kegiatan2Profile.outcomeTambahan ?? '');
                       setIsEditingOutputOutcome(true);
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition-colors cursor-pointer shrink-0 print:hidden"
@@ -2115,39 +2880,109 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
               </div>
               <div className="p-4 flex-1 flex flex-col">
                 {isEditingOutputOutcome && allowManageCurrent ? (
-                  <div className="space-y-2.5 print:hidden">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                          Output
+                  <div className="space-y-3 print:hidden">
+                    <div className="p-2.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8] space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 1 :
                         </label>
-                        <textarea
-                          rows={3}
-                          value={outputDraft}
-                          onChange={(e) => setOutputDraft(e.target.value)}
-                          placeholder="Contoh: 5.000 Sambungan Rumah"
-                          className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        <input
+                          type="text"
+                          value={namaKegiatanUtamaDraft}
+                          onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 1..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
                         />
                       </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#061459] mb-1">
-                          Outcome
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={outcomeDraft}
-                          onChange={(e) => setOutcomeDraft(e.target.value)}
-                          placeholder="Contoh: Peningkatan cakupan layanan..."
-                          className="w-full px-2.5 py-2 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Output
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={outputDraft}
+                            onChange={(e) => setOutputDraft(e.target.value)}
+                            placeholder="Output Kegiatan 1..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Outcome
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={outcomeDraft}
+                            onChange={(e) => setOutcomeDraft(e.target.value)}
+                            placeholder="Outcome Kegiatan 1..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
                       </div>
                     </div>
+
+                    <div className="p-2.5 rounded-lg bg-amber-50/40 border border-[#E89611]/50 space-y-2">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-bold text-[#061459] uppercase tracking-wide shrink-0 whitespace-nowrap">
+                          Kegiatan 2 :
+                        </label>
+                        <input
+                          type="text"
+                          value={kegiatan2NamaDraft}
+                          onChange={(e) => setKegiatan2NamaDraft(e.target.value)}
+                          placeholder="Isi nama Kegiatan 2..."
+                          className="flex-1 min-w-0 px-2 py-1 text-xs font-semibold text-[#061459] bg-white border border-[#C7D3E8] rounded-md focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Output
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={kegiatan2OutputDraft}
+                            onChange={(e) => setKegiatan2OutputDraft(e.target.value)}
+                            placeholder="Output Kegiatan 2..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Outcome
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={kegiatan2OutcomeDraft}
+                            onChange={(e) => setKegiatan2OutcomeDraft(e.target.value)}
+                            placeholder="Outcome Kegiatan 2..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-800 bg-white border border-[#C7D3E8] rounded-lg resize-y focus:outline-none focus:ring-1 focus:ring-[#061459]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="flex items-center justify-end gap-1.5 pt-1">
                       <button
                         type="button"
                         onClick={() => {
+                          setNamaKegiatanUtamaDraft(
+                            details.namaKegiatanUtama &&
+                              details.namaKegiatanUtama.trim().toLowerCase() !== 'kegiatan 1'
+                              ? details.namaKegiatanUtama
+                              : ''
+                          );
+                          setKegiatan2NamaDraft(
+                            details.kegiatan2Profile.namaKegiatan &&
+                              details.kegiatan2Profile.namaKegiatan.trim().toLowerCase() !== 'kegiatan 2'
+                              ? details.kegiatan2Profile.namaKegiatan
+                              : ''
+                          );
                           setOutputDraft(details.outputTambahan ?? '');
                           setOutcomeDraft(details.outcomeTambahan ?? '');
+                          setKegiatan2OutputDraft(details.kegiatan2Profile.outputTambahan ?? '');
+                          setKegiatan2OutcomeDraft(details.kegiatan2Profile.outcomeTambahan ?? '');
                           setIsEditingOutputOutcome(false);
                         }}
                         className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-[#C7D3E8] rounded-md hover:bg-slate-50 cursor-pointer"
@@ -2164,39 +2999,63 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-700 leading-relaxed">
-                    <div className="space-y-1">
-                      <div className="font-bold text-[#061459]">Output</div>
-                      {details.outputTambahan ? (
-                        <div className="flex items-start gap-1.5">
-                          <span className="text-[#E89611]" aria-hidden="true">❖</span>
-                          <span>{details.outputTambahan}</span>
+                ) : (() => {
+                    const hasK2OutputOutcome = Boolean(
+                      details.kegiatan2Profile.outputTambahan ||
+                        details.kegiatan2Profile.outcomeTambahan
+                    );
+                    return (
+                      <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+                        <div>
+                          {hasK2OutputOutcome && (
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide mb-1">
+                              {formatKegiatanHeading(1, details.namaKegiatanUtama)}
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-[#061459]">Output</div>
+                              <div className="flex items-start gap-1.5">
+                                <span className="text-[#E89611]" aria-hidden="true">❖</span>
+                                <span>{details.outputTambahan || '—'}</span>
+                              </div>
+                            </div>
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-[#061459]">Outcome</div>
+                              <div className="flex items-start gap-1.5">
+                                <span className="text-[#E89611]" aria-hidden="true">❖</span>
+                                <span>{details.outcomeTambahan || '—'}</span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <div className="flex items-start gap-1.5 text-slate-400">
-                          <span aria-hidden="true">❖</span>
-                          <span>—</span>
-                        </div>
-                      )}
-                    </div>
 
-                    <div className="space-y-1">
-                      <div className="font-bold text-[#061459]">Outcome</div>
-                      {details.outcomeTambahan ? (
-                        <div className="flex items-start gap-1.5">
-                          <span className="text-[#E89611]" aria-hidden="true">❖</span>
-                          <span>{details.outcomeTambahan}</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-start gap-1.5 text-slate-400">
-                          <span aria-hidden="true">❖</span>
-                          <span>—</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                        {hasK2OutputOutcome && (
+                          <div className="pt-2 border-t border-dashed border-[#C7D3E8]">
+                            <div className="text-[11px] font-bold text-[#061459] uppercase tracking-wide mb-1">
+                              {formatKegiatanHeading(2, details.kegiatan2Profile.namaKegiatan)}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="space-y-0.5">
+                                <div className="font-bold text-[#061459]">Output</div>
+                                <div className="flex items-start gap-1.5">
+                                  <span className="text-[#E89611]" aria-hidden="true">❖</span>
+                                  <span>{details.kegiatan2Profile.outputTambahan || '—'}</span>
+                                </div>
+                              </div>
+                              <div className="space-y-0.5">
+                                <div className="font-bold text-[#061459]">Outcome</div>
+                                <div className="flex items-start gap-1.5">
+                                  <span className="text-[#E89611]" aria-hidden="true">❖</span>
+                                  <span>{details.kegiatan2Profile.outcomeTambahan || '—'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             </div>
           </div>
@@ -2620,34 +3479,54 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                 )}
 
                 {/* Header Isian Kegiatan 1 */}
-                <div className="px-4 py-2.5 bg-[#EEF2FA] border border-[#C7D3E8] rounded-xl flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#061459] text-white text-[11px] font-bold uppercase tracking-wide shrink-0">
-                      <FileCheck2 className="w-3.5 h-3.5 text-[#E89611]" />
-                      <span>Kegiatan 1</span>
-                    </span>
-                    {allowManageCurrent ? (
-                      <input
-                        type="text"
-                        value={namaKegiatanUtamaDraft}
-                        onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
-                        placeholder="Isi nama Kegiatan 1..."
-                        aria-label="Nama Kegiatan 1"
-                        className="min-w-[200px] flex-1 max-w-md px-2.5 py-1.5 text-xs font-bold text-[#061459] bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
-                      />
-                    ) : null}
-                    <span
-                      className={`text-sm font-bold text-[#061459] truncate ${
-                        allowManageCurrent ? 'hidden print:inline' : ''
-                      }`}
-                    >
-                      {namaKegiatanUtamaDraft.trim() || 'Kegiatan 1'}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[#061459] font-mono tabular-nums">
-                    Skor RC: {rcDraft}%
-                  </span>
-                </div>
+                {(() => {
+                  const hasMultipleRcActivities = additionalRcDraft.some(
+                    isAdditionalRcSectionPopulated
+                  );
+                  if (!allowManageCurrent && !hasMultipleRcActivities) {
+                    return null;
+                  }
+                  return (
+                    <div className="px-4 py-2.5 bg-[#EEF2FA] border border-[#C7D3E8] rounded-xl flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                        {(hasMultipleRcActivities || allowManageCurrent) && (
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#061459] text-white text-[11px] font-bold uppercase tracking-wide shrink-0 ${
+                              hasMultipleRcActivities ? '' : 'print:hidden'
+                            }`}
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5 text-[#E89611]" />
+                            <span>Kegiatan 1</span>
+                          </span>
+                        )}
+                        {allowManageCurrent ? (
+                          <input
+                            type="text"
+                            value={namaKegiatanUtamaDraft}
+                            onChange={(e) => setNamaKegiatanUtamaDraft(e.target.value)}
+                            placeholder="Isi nama Kegiatan 1..."
+                            aria-label="Nama Kegiatan 1"
+                            className="min-w-[200px] flex-1 max-w-md px-2.5 py-1.5 text-xs font-bold text-[#061459] bg-white border border-[#C7D3E8] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#061459] print:hidden"
+                          />
+                        ) : null}
+                        <span
+                          className={`text-sm font-bold text-[#061459] truncate ${
+                            allowManageCurrent
+                              ? hasMultipleRcActivities
+                                ? 'hidden print:inline'
+                                : 'hidden'
+                              : ''
+                          }`}
+                        >
+                          {namaKegiatanUtamaDraft.trim() || 'Kegiatan 1'}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#061459] font-mono tabular-nums">
+                        Skor RC: {rcDraft}%
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Ringkasan & Editor Metadata Verifikasi RC */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

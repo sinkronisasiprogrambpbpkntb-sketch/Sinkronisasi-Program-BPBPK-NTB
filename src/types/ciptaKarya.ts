@@ -104,6 +104,19 @@ export interface AdditionalRcSection {
   catatanTeknis?: string;
 }
 
+export interface ProposalProfileKegiatan2 {
+  namaKegiatan?: string;
+  latarBelakang?: string;
+  dasarPenugasan?: string;
+  prioritasNasional?: string;
+  manfaatKegiatan?: string;
+  lingkupPekerjaan?: string[];
+  estimasiAnggaranMiliar?: number;
+  keteranganAnggaran?: string;
+  outputTambahan?: string;
+  outcomeTambahan?: string;
+}
+
 export interface ProposalTemplateDetails {
   provinsi?: string;
   latarBelakang?: string;
@@ -126,6 +139,7 @@ export interface ProposalTemplateDetails {
   jumlahPembahasanBpbpk?: number;
   riwayatPembahasan?: ProposalDiscussionEntry[];
   namaKegiatanUtama?: string;
+  kegiatan2Profile?: ProposalProfileKegiatan2;
   rcDetails?: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;
   customRcItems?: CustomRcDocumentEntry[];
   additionalRcTables?: AdditionalRcSection[];
