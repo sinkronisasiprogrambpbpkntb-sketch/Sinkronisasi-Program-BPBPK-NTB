@@ -1167,14 +1167,12 @@ function DashboardWorkspace() {
   );
 
   const handleSaveSingleFromPanel = useCallback(
-    async (target: UsulanProgram, options?: { silent?: boolean }) => {
+    async (target: UsulanProgram) => {
       if (!canEdit) return;
-      if (!options?.silent) {
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25));
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
       }
+      await new Promise((resolve) => setTimeout(resolve, 25));
 
       const existing = proposalsRef.current.find((p) => p.id === target.id);
       const enriched: UsulanProgram = {
@@ -1195,15 +1193,11 @@ function DashboardWorkspace() {
 
       try {
         await saveProposalToFirestore(enriched);
-        if (!options?.silent) {
-          showNotice(`Perubahan pada usulan "${enriched.kodeUsulan}" berhasil disimpan.`);
-        }
+        showNotice(`Perubahan pada usulan "${enriched.kodeUsulan}" berhasil disimpan.`);
       } catch (err) {
         const quota = extractQuotaNoticeFromError(err);
         if (quota) setDbQuotaAlert({ message: quota.message, upgradeUrl: quota.upgradeUrl });
-        if (!options?.silent) {
-          showNotice('Perubahan usulan tersimpan secara lokal (sinkronisasi Cloud tertunda).');
-        }
+        showNotice('Perubahan usulan tersimpan secara lokal (sinkronisasi Cloud tertunda).');
       }
     },
     [canEdit, markLocalBootstrapped, showNotice]
@@ -2509,11 +2503,7 @@ function DashboardWorkspace() {
       {canEdit && (
         <ProposalFormDrawer
           isOpen={drawerOpen}
-          editingProposal={
-            editingProposal
-              ? proposals.find((p) => p.id === editingProposal.id) ?? editingProposal
-              : null
-          }
+          editingProposal={editingProposal}
           existingResolvedPosition={
             editingProposal ? resolvedPlaces[editingProposal.locationQuery]?.position : undefined
           }
@@ -2555,7 +2545,7 @@ function DashboardWorkspace() {
         }}
         onToggleReadiness={(id, key) => void handleToggleReadiness(id, key)}
         onUpdateSkorRc={(id, val) => void handleUpdateSkorRc(id, val)}
-        onSaveProposal={(p, opts) => void handleSaveSingleFromPanel(p, opts)}
+        onSaveProposal={(p) => void handleSaveSingleFromPanel(p)}
         onEditProposal={(p) => {
           if (showTemplateDemo) {
             setShowTemplateDemo(false);

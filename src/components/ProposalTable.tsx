@@ -966,12 +966,6 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                     Duplikat
                   </th>
                 )}
-                <th
-                  className="py-3 px-2 text-center whitespace-nowrap"
-                  title="Lihat Profil Usulan"
-                >
-                  Profil Usulan
-                </th>
                 <th className="py-3 px-2.5 text-center w-11 whitespace-nowrap">No</th>
                 <th className="py-3 px-3 whitespace-nowrap">
                   <button
@@ -1112,27 +1106,6 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                         )}
                       </td>
                     )}
-
-                    <td
-                      className="py-3 px-2 text-center whitespace-nowrap"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectProposal(p.id);
-                          onPreviewProposal(p.id);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                        title={`Lihat Profil Usulan ${p.kodeUsulan}`}
-                        aria-label={`Lihat Profil Usulan ${p.namaProgram}`}
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Profil Usulan</span>
-                      </button>
-                    </td>
 
                     <td className="py-3 px-2.5 text-center font-mono tabular-nums text-slate-500 whitespace-nowrap">
                       {idx + 1}
@@ -1278,6 +1251,20 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectProposal(p.id);
+                            onPreviewProposal(p.id);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                          title="Lihat Profil Usulan"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Profil Usulan</span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={(e) => {

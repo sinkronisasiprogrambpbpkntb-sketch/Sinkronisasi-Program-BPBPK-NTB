@@ -16,7 +16,6 @@ import {
   MapPin,
   PenLine,
   PieChart,
-  Presentation,
   Printer,
   Square,
   Target,
@@ -26,7 +25,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
-  deriveReadinessFromRcTable,
   formatActiveYears,
   getRcChecklistFlags,
   KEMENPU_RC_ROWS,
@@ -37,14 +35,6 @@ import {
   ProposalProfilePdfInput,
   ProposalProfilePdfPreviewPayload,
 } from '../utils/exportProposalProfilePdf';
-import { exportProposalProfilePptx } from '../utils/exportProposalProfilePptx';
-import {
-  renderInlineFormattedText,
-  resolveGambaranUmumText,
-  resolveKebutuhanAnggaranText,
-  resolveLingkupParagraphText,
-  resolveUrgensiStrategisText,
-} from '../utils/inlineFormat';
 import {
   loadPuBatikAssets,
   loadPuWordmarkDataUrl,
@@ -54,23 +44,6 @@ import {
   buildProposalProfileShareUrl,
   copyTextToClipboard,
 } from '../utils/shareProposalLink';
-
-function getSafeExternalUrl(raw?: string): string | null {
-  const trimmed = (raw ?? '').trim();
-  if (!trimmed) return null;
-  const candidate = /^(www\.|drive\.google\.com)/i.test(trimmed)
-    ? `https://${trimmed}`
-    : trimmed;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 interface ProposalPdfPreviewOverlayProps {
   isOpen: boolean;
@@ -116,8 +89,8 @@ const CORE_READINESS_PREVIEW_META: Array<{
   },
   {
     key: 'lembagaPengelola',
-    label: 'Kesiapan Lembaga Pengelola',
-    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
+    label: 'Lembaga Pengelola',
+    desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
   },
   {
     key: 'ipsda',
@@ -186,7 +159,6 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
   pdfInput,
 }) => {
   const [mode, setMode] = useState<PreviewMode>(initialMode);
-  const [isExportingPptx, setIsExportingPptx] = useState(false);
   const [zoomPct, setZoomPct] = useState<number>(100);
   const [pdfPayload, setPdfPayload] = useState<ProposalProfilePdfPreviewPayload | null>(null);
   const [pdfLinkCopied, setPdfLinkCopied] = useState<boolean>(false);
@@ -525,35 +497,6 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
 
           <button
             type="button"
-            disabled={isExportingPptx}
-            onClick={() => {
-              if (isExportingPptx) return;
-              setIsExportingPptx(true);
-              void (async () => {
-                try {
-                  const [wordmarkDataUrl, batikAssets] = await Promise.all([
-                    loadPuWordmarkDataUrl(),
-                    loadPuBatikAssets(),
-                  ]);
-                  await exportProposalProfilePptx({
-                    ...pdfInput,
-                    wordmarkDataUrl,
-                    batikAssets,
-                  });
-                } finally {
-                  setIsExportingPptx(false);
-                }
-              })();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 border border-orange-300/40 rounded-lg transition-colors cursor-pointer disabled:cursor-wait whitespace-nowrap"
-            title="Unduh Profil Usulan dalam format PowerPoint (.pptx)"
-          >
-            <Presentation className="w-3.5 h-3.5 text-amber-200" />
-            <span>{isExportingPptx ? 'Menyusun PPT...' : 'Unduh PPTX'}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onDownloadPdf}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#051044] bg-[#E89611] hover:bg-amber-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
@@ -675,9 +618,16 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     <h4 className="text-xs sm:text-sm font-bold text-white">Gambaran Umum</h4>
                   </div>
                   <div className="p-3.5">
-                    <div className="text-[11px] text-slate-700 leading-relaxed">
-                      {renderInlineFormattedText(resolveGambaranUmumText(details))}
-                    </div>
+                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
+                    <li>
+                      <strong className="text-slate-800">Latar belakang: </strong>
+                      {details.latarBelakang}
+                    </li>
+                    <li>
+                      <strong className="text-slate-800">Dasar penugasan: </strong>
+                      {details.dasarPenugasan}
+                    </li>
+                  </ul>
                   </div>
                 </div>
 
@@ -689,11 +639,16 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5">
-                    <div className="text-[11px] text-slate-700 leading-relaxed">
-                      {renderInlineFormattedText(
-                        resolveUrgensiStrategisText(details, proposal.prioritasNasional)
-                      )}
-                    </div>
+                  <ul className="list-disc pl-4 space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
+                    <li>
+                      <strong className="text-slate-800">Dukungan Prioritas: </strong>
+                      {proposal.prioritasNasional}
+                    </li>
+                    <li>
+                      <strong className="text-slate-800">Manfaat kegiatan: </strong>
+                      {details.manfaatKegiatan}
+                    </li>
+                  </ul>
                   </div>
                 </div>
 
@@ -705,15 +660,14 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5">
-                    <div className="text-[11px] text-slate-700 leading-relaxed">
-                      {resolveLingkupParagraphText(details).trim() ? (
-                        renderInlineFormattedText(resolveLingkupParagraphText(details))
-                      ) : (
-                        <span className="text-slate-400 italic">
-                          Belum ada rincian lingkup pekerjaan.
-                        </span>
-                      )}
-                    </div>
+                  <ul className="space-y-1 text-[11px] text-slate-700 leading-relaxed">
+                    {(details.lingkupPekerjaan ?? []).map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <Square className="w-3 h-3 text-slate-600 shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                   </div>
                 </div>
               </div>
@@ -728,15 +682,18 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </h4>
                   </div>
                   <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed flex items-center">
-                    <div>
-                      {renderInlineFormattedText(
-                        resolveKebutuhanAnggaranText(
-                          details,
-                          formatNumberMiliar(totalPagu),
-                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`
+                    <p>
+                      Estimasi total kebutuhan anggaran sebesar{' '}
+                      <strong className="font-mono text-slate-900">
+                        Rp {formatNumberMiliar(totalPagu)} Miliar
+                      </strong>{' '}
+                      <span className="text-slate-500">
+                        (
+                        {details.keteranganAnggaran?.trim() ||
+                          `${proposal.sumberDana} · ${formatActiveYears(proposal.pagu)}`}
                         )
-                      )}
-                    </div>
+                      </span>
+                    </p>
                   </div>
                 </div>
 
@@ -750,19 +707,11 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                   <div className="p-3.5 grid grid-cols-2 gap-3 text-[11px] text-slate-700 leading-relaxed">
                     <div>
                       <div className="font-bold text-slate-900">Output</div>
-                      <div>
-                        {details.outputTambahan?.trim()
-                          ? renderInlineFormattedText(details.outputTambahan)
-                          : '—'}
-                      </div>
+                      <div>❖ {details.outputTambahan || '—'}</div>
                     </div>
                     <div>
                       <div className="font-bold text-slate-900">Outcome</div>
-                      <div>
-                        {details.outcomeTambahan?.trim()
-                          ? renderInlineFormattedText(details.outcomeTambahan)
-                          : '—'}
-                      </div>
+                      <div>❖ {details.outcomeTambahan || '—'}</div>
                     </div>
                   </div>
                 </div>
@@ -997,31 +946,17 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
 
                     <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2.5 bg-[#F8FAFE]">
                       <div className="text-[11px] font-medium text-slate-500">
-                        Tautan Berkas / Data RC (Google Drive)
+                        Tautan Berkas / Data RC
                       </div>
                       <div className="mt-0.5 text-xs font-medium text-slate-700 truncate">
-                        {(() => {
-                          const rawLink = details.linkDataRc?.trim();
-                          const safeHref = getSafeExternalUrl(rawLink);
-                          if (!rawLink) {
-                            return <span className="text-slate-400">Belum diisi</span>;
-                          }
-                          if (safeHref) {
-                            return (
-                              <a
-                                href={safeHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-blue-700 hover:underline max-w-full"
-                                title={rawLink}
-                              >
-                                <span className="truncate">{rawLink}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" />
-                              </a>
-                            );
-                          }
-                          return <span className="truncate text-slate-700">{rawLink}</span>;
-                        })()}
+                        {details.linkDataRc?.trim() ? (
+                          <span className="inline-flex items-center gap-1 text-blue-700">
+                            <span className="truncate">{details.linkDataRc.trim()}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Belum diisi</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1029,17 +964,14 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                   {/* Tabel Rincian Detail Status RC */}
                   <div className="bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
                     <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2">
                         <FileCheck2 className="w-4 h-4 text-[#E89611] shrink-0" />
-                        <h4 className="text-xs sm:text-sm font-bold text-white truncate">
+                        <h4 className="text-xs sm:text-sm font-bold text-white">
                           Rincian Lengkap Status <span className="italic">Readiness Criteria</span>{' '}
                           (RC)
-                          {details.namaKegiatanUtama?.trim()
-                            ? ` — Kegiatan 1: ${details.namaKegiatanUtama.trim()}`
-                            : ''}
                         </h4>
                       </div>
-                      <span className="font-mono text-xs font-bold text-amber-200 shrink-0">
+                      <span className="font-mono text-xs font-bold text-amber-200">
                         {detailSummaryCounts.total} Dokumen · Skor RC: {rcPercentage}%
                       </span>
                     </div>
@@ -1110,10 +1042,8 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                     {statusMeta.label}
                                   </span>
                                 </td>
-                                <td className="py-2 px-2.5 align-top leading-relaxed">
-                                  {entry.keterangan?.trim()
-                                    ? renderInlineFormattedText(entry.keterangan)
-                                    : 'Belum ada keterangan tambahan.'}
+                                <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
+                                  {entry.keterangan || 'Belum ada keterangan tambahan.'}
                                 </td>
                               </tr>
                             );
@@ -1152,10 +1082,8 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                                     {statusMeta.label}
                                   </span>
                                 </td>
-                                <td className="py-2 px-2.5 align-top leading-relaxed">
-                                  {item.keterangan?.trim()
-                                    ? renderInlineFormattedText(item.keterangan)
-                                    : 'Belum ada keterangan tambahan.'}
+                                <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
+                                  {item.keterangan || 'Belum ada keterangan tambahan.'}
                                 </td>
                               </tr>
                             );
@@ -1165,13 +1093,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </div>
                   </div>
 
-                  {/* Indikator Inti RC & Catatan Teknis Balai — Kegiatan 1 */}
+                  {/* 5 Indikator Inti & Catatan Teknis Balai */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
                     <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
-                      <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
-                          Kegiatan 1
-                        </span>
+                      <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
                         <h4 className="text-xs font-bold text-white">
                           {CORE_READINESS_PREVIEW_META.filter(
                             (item) =>
@@ -1185,12 +1110,7 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                           (item) =>
                             !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
                         ).map((item) => {
-                          const syncedPrimary = deriveReadinessFromRcTable(
-                            rcTable,
-                            proposal.readiness,
-                            customRcItems
-                          );
-                          const checked = Boolean(syncedPrimary[item.key]);
+                          const checked = Boolean(proposal.readiness[item.key]);
                           return (
                             <div
                               key={`sheet-core-${item.key}`}
@@ -1214,10 +1134,7 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </div>
 
                     <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                      <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
-                          Kegiatan 1
-                        </span>
+                      <div className="flex items-center gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
                         <h4 className="text-xs font-bold text-white">
                           Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
                         </h4>
@@ -1229,283 +1146,7 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                     </div>
                   </div>
 
-                  {/* Detail Status RC Tambahan (Kegiatan 2+) */}
-                  {(details.additionalRcTables ?? []).map((sec, secIdx) => {
-                    const secCustom = sec.customRcItems ?? [];
-                    const totalSecDocs = KEMENPU_RC_ROWS.length + secCustom.length;
-                    const secFlagsAll = [
-                      ...KEMENPU_RC_ROWS.map((row) =>
-                        getRcChecklistFlags(sec.rcDetails[row.key] ?? { status: '', keterangan: '' })
-                      ),
-                      ...secCustom.map((item) => getRcChecklistFlags(item)),
-                    ];
-                    const secAda = secFlagsAll.filter((f) => f.ada).length;
-                    const secSesuai = secFlagsAll.filter((f) => f.sesuai).length;
-                    const secKurang = secFlagsAll.filter((f) => f.kurang).length;
-                    const secRawLink = sec.linkDataRc?.trim() ?? '';
-                    const secSafeHref = getSafeExternalUrl(secRawLink);
-                    return (
-                      <div
-                        key={`sheet-add-rc-${sec.id}`}
-                        className="border border-[#C7D3E8] rounded-xl overflow-hidden bg-white"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                          <h4 className="text-xs font-bold text-white">
-                            Detail Status RC — Kegiatan {secIdx + 2}:{' '}
-                            {sec.namaKegiatan || `Usulan Kegiatan ${secIdx + 2}`}
-                          </h4>
-                          <span className="text-[11px] font-mono font-bold text-[#FDE68A]">
-                            {totalSecDocs} Dokumen
-                            {sec.skorRc !== undefined
-                              ? ` | Skor RC: ${String(sec.skorRc).replace('.', ',')}%`
-                              : ''}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 bg-white border-b border-[#C7D3E8]">
-                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
-                            <div className="text-[10px] font-medium text-slate-500">
-                              Status Verifikasi / Matriks
-                            </div>
-                            <div className="mt-0.5 text-[11px] font-bold text-[#061459]">
-                              {sec.statusManual?.trim() || proposal.statusVerifikasi}
-                            </div>
-                          </div>
-                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
-                            <div className="text-[10px] font-medium text-slate-500">
-                              Pembahasan dengan BPBPK NTB
-                            </div>
-                            <div className="mt-0.5 font-mono text-[11px] font-bold text-[#061459] tabular-nums">
-                              {sec.jumlahPembahasanBpbpk ?? 0} Kali Pembahasan
-                            </div>
-                          </div>
-                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
-                            <div className="text-[10px] font-medium text-slate-500">
-                              Kelengkapan Dokumen RC
-                            </div>
-                            <div className="mt-0.5 text-[11px] font-bold text-slate-800 font-mono tabular-nums">
-                              Ada {secAda}/{totalSecDocs} · Sesuai {secSesuai}/{totalSecDocs} ·
-                              Kurang {secKurang}/{totalSecDocs}
-                            </div>
-                          </div>
-                          <div className="border border-[#C7D3E8] rounded-lg px-3 py-2 bg-[#F8FAFE]">
-                            <div className="text-[10px] font-medium text-slate-500">
-                              Tautan Berkas / Data RC (Google Drive)
-                            </div>
-                            <div className="mt-0.5 text-[11px] font-medium text-slate-700 truncate">
-                              {secRawLink ? (
-                                secSafeHref ? (
-                                  <a
-                                    href={secSafeHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-blue-700 hover:underline max-w-full"
-                                    title={secRawLink}
-                                  >
-                                    <span className="truncate">{secRawLink}</span>
-                                    <ExternalLink className="w-3 h-3 shrink-0" />
-                                  </a>
-                                ) : (
-                                  <span className="truncate">{secRawLink}</span>
-                                )
-                              ) : (
-                                <span className="text-slate-400">Belum diisi</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full border-collapse text-[11px]">
-                            <thead>
-                              <tr className="bg-[#EEF2FA] border-b border-[#C7D3E8] text-[#061459]">
-                                <th className="py-2 px-2 text-center font-bold border-r border-[#C7D3E8] w-9">
-                                  No
-                                </th>
-                                <th className="py-2 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[22%]">
-                                  Dokumen Readiness Criteria
-                                </th>
-                                <th className="py-2 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[20%]">
-                                  Acuan / Standar Kelengkapan
-                                </th>
-                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-10">
-                                  Ada
-                                </th>
-                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">
-                                  Kurang
-                                </th>
-                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">
-                                  Sesuai
-                                </th>
-                                <th className="py-2 px-2 text-center font-bold border-r border-[#C7D3E8] w-[14%]">
-                                  Status Detail
-                                </th>
-                                <th className="py-2 px-2.5 text-left font-bold">
-                                  Keterangan &amp; Catatan Verifikasi Lengkap
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#C7D3E8] text-slate-700">
-                              {KEMENPU_RC_ROWS.map((row, idx) => {
-                                const entry = sec.rcDetails[row.key] ?? {
-                                  status: '',
-                                  keterangan: '',
-                                };
-                                const flags = getRcChecklistFlags(entry);
-                                const statusMeta = getRcDetailStatusMeta(flags);
-                                return (
-                                  <tr key={`sheet-add-${sec.id}-${row.key}`}>
-                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center font-mono font-semibold text-slate-500 align-top">
-                                      {idx + 1}
-                                    </td>
-                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459] align-top">
-                                      {entry.customLabel || row.defaultLabel}
-                                    </td>
-                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600 align-top">
-                                      {row.placeholderNote}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700 align-top">
-                                      {flags.ada ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700 align-top">
-                                      {flags.kurang ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700 align-top">
-                                      {flags.sesuai ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center align-top">
-                                      <span
-                                        className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}
-                                      >
-                                        {statusMeta.label}
-                                      </span>
-                                    </td>
-                                    <td className="py-2 px-2.5 align-top leading-relaxed">
-                                      {entry.keterangan?.trim()
-                                        ? renderInlineFormattedText(entry.keterangan)
-                                        : 'Belum ada keterangan tambahan.'}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                              {secCustom.map((item, customIdx) => {
-                                const flags = getRcChecklistFlags(item);
-                                const statusMeta = getRcDetailStatusMeta(flags);
-                                return (
-                                  <tr key={`sheet-add-custom-${sec.id}-${item.id}`}>
-                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center font-mono font-semibold text-[#061459] align-top">
-                                      {KEMENPU_RC_ROWS.length + customIdx + 1}
-                                    </td>
-                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459] align-top">
-                                      {item.namaDokumen}
-                                    </td>
-                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600 align-top">
-                                      {item.acuanStandar ||
-                                        'Dokumen pendukung tambahan sesuai kebutuhan verifikasi.'}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700 align-top">
-                                      {flags.ada ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700 align-top">
-                                      {flags.kurang ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700 align-top">
-                                      {flags.sesuai ? '✓' : '—'}
-                                    </td>
-                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center align-top">
-                                      <span
-                                        className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}
-                                      >
-                                        {statusMeta.label}
-                                      </span>
-                                    </td>
-                                    <td className="py-2 px-2.5 align-top leading-relaxed">
-                                      {item.keterangan?.trim()
-                                        ? renderInlineFormattedText(item.keterangan)
-                                        : 'Belum ada keterangan tambahan.'}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* Indikator Inti RC & Catatan Teknis Balai — Kegiatan 2+ */}
-                        <div className="p-3 bg-white border-t border-[#C7D3E8] grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-                          <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
-                            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
-                                Kegiatan {secIdx + 2}
-                              </span>
-                              <h5 className="text-[11px] font-bold text-white">
-                                {CORE_READINESS_PREVIEW_META.filter(
-                                  (item) =>
-                                    !item.airMinumOnly ||
-                                    proposal.sektor === SektorCiptaKarya.AIR_MINUM
-                                ).length}{' '}
-                                Indikator Inti Readiness Criteria (RC)
-                              </h5>
-                            </div>
-                            <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                              {CORE_READINESS_PREVIEW_META.filter(
-                                (item) =>
-                                  !item.airMinumOnly ||
-                                  proposal.sektor === SektorCiptaKarya.AIR_MINUM
-                              ).map((item) => {
-                                const syncedSec = deriveReadinessFromRcTable(
-                                  sec.rcDetails,
-                                  sec.readiness ?? {
-                                    dokumenPerencanaan: false,
-                                    dedRab: false,
-                                    kesiapanLahan: false,
-                                    dokumenLingkungan: false,
-                                    lembagaPengelola: false,
-                                    ipsda: false,
-                                  },
-                                  secCustom
-                                );
-                                const checked = Boolean(syncedSec[item.key]);
-                                return (
-                                  <div
-                                    key={`sheet-sec-${sec.id}-core-${item.key}`}
-                                    className="flex items-start gap-1.5 p-1.5 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8]"
-                                  >
-                                    {checked ? (
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                                    ) : (
-                                      <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                                    )}
-                                    <div className="min-w-0">
-                                      <div className="text-[10.5px] font-semibold text-slate-800">
-                                        {item.label}
-                                      </div>
-                                      <div className="text-[9.5px] text-slate-500">{item.desc}</div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
-                            <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 bg-[#061459] text-white border-b-2 border-[#E89611]">
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#E89611] text-[#051044] text-[9px] font-bold shrink-0">
-                                Kegiatan {secIdx + 2}
-                              </span>
-                              <h5 className="text-[11px] font-bold text-white">
-                                Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai
-                              </h5>
-                            </div>
-                            <div className="p-3 text-[10.5px] text-slate-700 leading-relaxed whitespace-pre-wrap">
-                              {sec.catatanTeknis?.trim() ||
-                                'Belum ada catatan teknis tambahan untuk kegiatan ini.'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Pengesahan di Bagian Bawah Detail Status RC */}
+                  {/* Pengesahan di Bagian Bawah Detail Status RC (di bawah 5 Indikator Inti RC) */}
                   {signatureBlockNode}
 
                   {/* Footer Halaman 2 */}

@@ -1,5 +1,4 @@
 import {
-  AdditionalRcSection,
   CustomRcDocumentEntry,
   DiscussionFollowUpStatus,
   DiscussionForumType,
@@ -1551,14 +1550,6 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
               ? [`Pekerjaan fisik kapasitas ${proposal.volumeTarget} ${proposal.satuanTarget}`]
               : []),
           ],
-    lingkupPekerjaanParagraf:
-      typeof d.lingkupPekerjaanParagraf === 'string' ? d.lingkupPekerjaanParagraf : '',
-    gambaranUmumParagraf:
-      typeof d.gambaranUmumParagraf === 'string' ? d.gambaranUmumParagraf : '',
-    urgensiStrategisParagraf:
-      typeof d.urgensiStrategisParagraf === 'string' ? d.urgensiStrategisParagraf : '',
-    kebutuhanAnggaranParagraf:
-      typeof d.kebutuhanAnggaranParagraf === 'string' ? d.kebutuhanAnggaranParagraf : '',
     biayaFisikMiliar,
     biayaSupervisiMiliar,
     keteranganAnggaran: d.keteranganAnggaran?.trim() ?? '',
@@ -1575,7 +1566,6 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
     lokasiGambarUrl: d.lokasiGambarUrl,
     statusManual: d.statusManual?.trim() ?? '',
     linkDataRc: d.linkDataRc?.trim() ?? '',
-    namaKegiatanUtama: d.namaKegiatanUtama?.trim() ?? '',
     jumlahPembahasanBpbpk:
       typeof d.jumlahPembahasanBpbpk === 'number' && Number.isFinite(d.jumlahPembahasanBpbpk)
         ? Math.max(0, Math.round(d.jumlahPembahasanBpbpk))
@@ -1665,96 +1655,6 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
             };
           })
       : [],
-    additionalRcTables: Array.isArray(d.additionalRcTables)
-      ? d.additionalRcTables
-          .filter(
-            (sec): sec is AdditionalRcSection =>
-              Boolean(sec && typeof sec === 'object')
-          )
-          .map((sec, secIdx) => {
-            const secRc = createEmptyRcTable();
-            const rawSecRc: Partial<Record<RcDocKey, RcDocumentEntry>> =
-              sec.rcDetails && typeof sec.rcDetails === 'object' ? sec.rcDetails : {};
-            for (const row of KEMENPU_RC_ROWS) {
-              const incoming = rawSecRc[row.key];
-              if (incoming && typeof incoming === 'object') {
-                const flags = getRcChecklistFlags(incoming);
-                secRc[row.key] = {
-                  ...flags,
-                  status: incoming.status?.trim() || formatRcChecklistSummary(flags),
-                  keterangan: typeof incoming.keterangan === 'string' ? incoming.keterangan : '',
-                  ...(incoming.customLabel ? { customLabel: String(incoming.customLabel).trim() } : {}),
-                };
-              }
-            }
-            const cleanCustom = Array.isArray(sec.customRcItems)
-              ? sec.customRcItems
-                  .filter(
-                    (item): item is CustomRcDocumentEntry =>
-                      Boolean(
-                        item && typeof item === 'object' && typeof item.namaDokumen === 'string'
-                      )
-                  )
-                  .map((item, idx) => {
-                    const flags = getRcChecklistFlags(item);
-                    return {
-                      id:
-                        typeof item.id === 'string' && item.id.trim()
-                          ? item.id.trim()
-                          : `add-rc-${secIdx}-${idx + 1}`,
-                      namaDokumen: item.namaDokumen.trim() || `Dokumen Tambahan ${idx + 1}`,
-                      acuanStandar:
-                        typeof item.acuanStandar === 'string' ? item.acuanStandar.trim() : '',
-                      ...flags,
-                      status: item.status?.trim() || formatRcChecklistSummary(flags),
-                      keterangan: typeof item.keterangan === 'string' ? item.keterangan : '',
-                    };
-                  })
-              : [];
-            return {
-              id:
-                typeof sec.id === 'string' && sec.id.trim()
-                  ? sec.id.trim()
-                  : `rc-kegiatan-${secIdx + 2}`,
-              namaKegiatan:
-                typeof sec.namaKegiatan === 'string' && sec.namaKegiatan.trim()
-                  ? sec.namaKegiatan.trim()
-                  : `Usulan Kegiatan ${secIdx + 2}`,
-              ...(typeof sec.skorRc === 'number' && Number.isFinite(sec.skorRc)
-                ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(2)))) }
-                : {}),
-              statusManual: typeof sec.statusManual === 'string' ? sec.statusManual.trim() : '',
-              jumlahPembahasanBpbpk:
-                typeof sec.jumlahPembahasanBpbpk === 'number' &&
-                Number.isFinite(sec.jumlahPembahasanBpbpk)
-                  ? Math.min(999, Math.max(0, Math.round(sec.jumlahPembahasanBpbpk)))
-                  : 0,
-              linkDataRc: typeof sec.linkDataRc === 'string' ? sec.linkDataRc.trim() : '',
-              rcDetails: secRc,
-              customRcItems: cleanCustom,
-              readiness:
-                sec.readiness && typeof sec.readiness === 'object'
-                  ? {
-                      dokumenPerencanaan: Boolean(sec.readiness.dokumenPerencanaan),
-                      dedRab: Boolean(sec.readiness.dedRab),
-                      kesiapanLahan: Boolean(sec.readiness.kesiapanLahan),
-                      dokumenLingkungan: Boolean(sec.readiness.dokumenLingkungan),
-                      lembagaPengelola: Boolean(sec.readiness.lembagaPengelola),
-                      ipsda: Boolean(sec.readiness.ipsda),
-                    }
-                  : {
-                      dokumenPerencanaan: false,
-                      dedRab: false,
-                      kesiapanLahan: false,
-                      dokumenLingkungan: false,
-                      lembagaPengelola: false,
-                      ipsda: false,
-                    },
-              catatanTeknis:
-                typeof sec.catatanTeknis === 'string' ? sec.catatanTeknis : '',
-            };
-          })
-      : [],
   };
 }
 
@@ -1812,51 +1712,17 @@ export function formatRcChecklistSummary(flags: {
   return parts.join(', ');
 }
 
-export function createEmptyRcTable(): Record<RcDocKey, RcDocumentEntry> {
-  return {
-    rencanaInduk: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    fsDedRab: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    suratMinatKepalaDaerah: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    sertifikatLahan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    dokumenLingkungan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    lainnya: {
-      status: '',
-      ada: false,
-      kurang: false,
-      sesuai: false,
-      keterangan: '',
-      customLabel: 'Lainnya (silakan tambahkan)',
-    },
-  };
-}
-
-const IPSDA_LABEL_REGEX = /ipsda|air\s+baku/i;
-
 export function deriveReadinessFromRcTable(
   rcDetails: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>,
-  fallback: ReadinessCriteria,
-  customRcItems?: CustomRcDocumentEntry[]
+  fallback: ReadinessCriteria
 ): ReadinessCriteria {
-  const isEntryReady = (entry?: RcDocumentEntry | CustomRcDocumentEntry) => {
+  const isEntryReady = (entry?: RcDocumentEntry) => {
     if (!entry) return false;
     const flags = getRcChecklistFlags(entry);
     if (flags.sesuai && !flags.kurang) return true;
     if (flags.ada && !flags.kurang) return true;
     return false;
   };
-
-  const ipsdaCustomItem = (customRcItems ?? []).find((item) =>
-    IPSDA_LABEL_REGEX.test(item.namaDokumen ?? '')
-  );
-  const lainnyaEntry = rcDetails.lainnya;
-  const lainnyaIsIpsda = Boolean(
-    lainnyaEntry?.customLabel && IPSDA_LABEL_REGEX.test(lainnyaEntry.customLabel)
-  );
-  const resolvedIpsda = ipsdaCustomItem
-    ? isEntryReady(ipsdaCustomItem)
-    : lainnyaIsIpsda
-      ? isEntryReady(lainnyaEntry)
-      : fallback.ipsda;
 
   return {
     dokumenPerencanaan: rcDetails.rencanaInduk
@@ -1878,79 +1744,7 @@ export function deriveReadinessFromRcTable(
     lembagaPengelola: rcDetails.suratMinatKepalaDaerah
       ? isEntryReady(rcDetails.suratMinatKepalaDaerah)
       : fallback.lembagaPengelola,
-    ...(resolvedIpsda !== undefined ? { ipsda: Boolean(resolvedIpsda) } : {}),
-  };
-}
-
-export function syncRcEntryFromReadinessToggle(
-  rcDetails: Record<RcDocKey, RcDocumentEntry>,
-  customRcItems: CustomRcDocumentEntry[],
-  key: keyof ReadinessCriteria,
-  nextChecked: boolean
-): {
-  rcDetails: Record<RcDocKey, RcDocumentEntry>;
-  customRcItems: CustomRcDocumentEntry[];
-} {
-  const nextFlags = nextChecked
-    ? { ada: true, kurang: false, sesuai: true }
-    : { ada: false, kurang: false, sesuai: false };
-  const nextStatus = formatRcChecklistSummary(nextFlags);
-
-  const keyToRcRow: Partial<Record<keyof ReadinessCriteria, RcDocKey>> = {
-    dokumenPerencanaan: 'rencanaInduk',
-    dedRab: 'fsDedRab',
-    kesiapanLahan: 'sertifikatLahan',
-    dokumenLingkungan: 'dokumenLingkungan',
-    lembagaPengelola: 'suratMinatKepalaDaerah',
-  };
-
-  if (key === 'ipsda') {
-    const ipsdaIdx = customRcItems.findIndex((item) =>
-      IPSDA_LABEL_REGEX.test(item.namaDokumen ?? '')
-    );
-    if (ipsdaIdx >= 0) {
-      return {
-        rcDetails,
-        customRcItems: customRcItems.map((item, idx) =>
-          idx === ipsdaIdx ? { ...item, ...nextFlags, status: nextStatus } : item
-        ),
-      };
-    }
-    const lainnyaEntry = rcDetails.lainnya;
-    if (
-      lainnyaEntry?.customLabel &&
-      IPSDA_LABEL_REGEX.test(lainnyaEntry.customLabel)
-    ) {
-      return {
-        rcDetails: {
-          ...rcDetails,
-          lainnya: {
-            ...lainnyaEntry,
-            ...nextFlags,
-            status: nextStatus,
-          },
-        },
-        customRcItems,
-      };
-    }
-    return { rcDetails, customRcItems };
-  }
-
-  const targetRowKey = keyToRcRow[key];
-  if (!targetRowKey) {
-    return { rcDetails, customRcItems };
-  }
-  const existing = rcDetails[targetRowKey] ?? { status: '', keterangan: '' };
-  return {
-    rcDetails: {
-      ...rcDetails,
-      [targetRowKey]: {
-        ...existing,
-        ...nextFlags,
-        status: nextStatus,
-      },
-    },
-    customRcItems,
+    ...(fallback.ipsda !== undefined ? { ipsda: Boolean(fallback.ipsda) } : {}),
   };
 }
 

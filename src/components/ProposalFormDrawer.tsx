@@ -1,22 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Circle, ImagePlus, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import {
   deriveReadinessFromRcTable,
-  formatActiveYears,
   formatRcChecklistSummary,
   formatRpMiliar,
   getRcChecklistFlags,
   getReadinessScore,
-  getTotalPaguUsulan,
   KEMENPU_RC_ROWS,
   parseNumberFlexible,
   resolveProposalTemplateDetails,
-  syncRcEntryFromReadinessToggle,
   tryParseNumberFlexible,
 } from '../data/initialProposals';
 import { PlaceSuggestionItem, useModernPlaceAutocomplete } from '../hooks/useSpatialResolver';
 import {
-  AdditionalRcSection,
   CustomRcDocumentEntry,
   LatLngPoint,
   ProposalTemplateDetails,
@@ -29,18 +25,6 @@ import {
   SumberDana,
   UsulanProgram,
 } from '../types/ciptaKarya';
-import {
-  resolveGambaranUmumText,
-  resolveKebutuhanAnggaranText,
-  resolveLingkupParagraphText,
-  resolveUrgensiStrategisText,
-  stripInlineFormat,
-} from '../utils/inlineFormat';
-import { AdditionalRcSectionCard } from './AdditionalRcSectionCard';
-import {
-  InlineFormattedCellEditor,
-  InlineFormattedParagraphEditor,
-} from './InlineFormattedParagraphEditor';
 import { compressUploadedImageFile } from './ProposalPreviewModal';
 
 interface ProposalFormDrawerProps {
@@ -90,52 +74,6 @@ function createEmptyRcTable(): Record<RcDocKey, RcDocumentEntry> {
   };
 }
 
-const CORE_READINESS_META: Array<{
-  key: keyof ReadinessCriteria;
-  label: string;
-  desc: string;
-  airMinumOnly?: boolean;
-}> = [
-  {
-    key: 'dokumenPerencanaan',
-    label: 'Dokumen Perencanaan',
-    desc: 'RISPAM / RIPS / RISPAL / RIPKS / Masterplan',
-  },
-  {
-    key: 'dedRab',
-    label: 'DED & RAB',
-    desc: 'FS, Detailed Engineering Design & RAB',
-  },
-  {
-    key: 'kesiapanLahan',
-    label: 'Kesiapan Lahan',
-    desc: 'Sertifikat / Status Lahan Clean & Clear',
-  },
-  {
-    key: 'dokumenLingkungan',
-    label: 'Dokumen Lingkungan',
-    desc: 'AMDAL / UKL-UPL / SPPL',
-  },
-  {
-    key: 'lembagaPengelola',
-    label: 'Kesiapan Lembaga Pengelola',
-    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
-  },
-  {
-    key: 'ipsda',
-    label: 'Izin Pemanfaatan Air Baku (IPSDA)',
-    desc: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Air Minum)',
-    airMinumOnly: true,
-  },
-];
-
-function formatNumberMiliar(val: number): string {
-  return val.toLocaleString('id-ID', {
-    minimumFractionDigits: val % 1 === 0 ? 0 : 1,
-    maximumFractionDigits: 2,
-  });
-}
-
 export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   isOpen,
   editingProposal,
@@ -158,10 +96,8 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [pickedAddress, setPickedAddress] = useState<string>('');
 
   // KEMENPU Executive Slide Narrative & Scope Fields
-  const [gambaranParagraf, setGambaranParagraf] = useState('');
   const [latarBelakang, setLatarBelakang] = useState('');
   const [dasarPenugasan, setDasarPenugasan] = useState('');
-  const [urgensiParagraf, setUrgensiParagraf] = useState('');
   const [prioritasNasional, setPrioritasNasional] = useState(
     'PN 2 · Layanan Dasar Infrastruktur Permukiman'
   );
@@ -178,7 +114,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [biayaFisikMiliar, setBiayaFisikMiliar] = useState<string>('61.75');
   const [biayaSupervisiMiliar, setBiayaSupervisiMiliar] = useState<string>('3.25');
   const [keteranganAnggaran, setKeteranganAnggaran] = useState<string>('');
-  const [kebutuhanAnggaranParagraf, setKebutuhanAnggaranParagraf] = useState<string>('');
 
   // Schedule & Output / Outcome
   const [durasiHari, setDurasiHari] = useState<string>('540');
@@ -199,7 +134,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [statusVerifikasi, setStatusVerifikasi] = useState<StatusVerifikasi>(
     StatusVerifikasi.MENUNGGU_KONREG
   );
-  const [namaKegiatanUtama, setNamaKegiatanUtama] = useState<string>('');
   const [statusManual, setStatusManual] = useState<string>('');
   const [linkDataRc, setLinkDataRc] = useState<string>('');
   const [jumlahPembahasanBpbpk, setJumlahPembahasanBpbpk] = useState<string>('0');
@@ -207,7 +141,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [readiness, setReadiness] = useState<ReadinessCriteria>(DEFAULT_READINESS);
   const [rcTable, setRcTable] = useState<Record<RcDocKey, RcDocumentEntry>>(createEmptyRcTable);
   const [customRcItems, setCustomRcItems] = useState<CustomRcDocumentEntry[]>([]);
-  const [additionalRcTables, setAdditionalRcTables] = useState<AdditionalRcSection[]>([]);
   const [showNewCustomRcForm, setShowNewCustomRcForm] = useState<boolean>(false);
   const [newCustomRcNama, setNewCustomRcNama] = useState<string>('');
   const [newCustomRcAcuan, setNewCustomRcAcuan] = useState<string>('');
@@ -265,20 +198,11 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLngInput(currentPos ? String(currentPos.lng) : '');
       setPickedAddress(editingProposal.manualAddressLabel ?? '');
 
-      const totalPaguExisting = getTotalPaguUsulan(editingProposal.pagu);
-      const fallbackBudgetMeta = `${editingProposal.sumberDana} · ${formatActiveYears(
-        editingProposal.pagu
-      )}`;
-
-      setGambaranParagraf(resolveGambaranUmumText(tpl));
       setLatarBelakang(tpl.latarBelakang);
       setDasarPenugasan(tpl.dasarPenugasan);
-      setUrgensiParagraf(
-        resolveUrgensiStrategisText(tpl, editingProposal.prioritasNasional)
-      );
       setPrioritasNasional(editingProposal.prioritasNasional);
       setManfaatKegiatan(tpl.manfaatKegiatan);
-      setLingkupText(resolveLingkupParagraphText(tpl));
+      setLingkupText(tpl.lingkupPekerjaan.join('\n'));
 
       setSumberDana(editingProposal.sumberDana);
       setSkemaKontrak(editingProposal.skemaKontrak);
@@ -289,13 +213,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setBiayaFisikMiliar(String(tpl.biayaFisikMiliar));
       setBiayaSupervisiMiliar(String(tpl.biayaSupervisiMiliar));
       setKeteranganAnggaran(tpl.keteranganAnggaran ?? '');
-      setKebutuhanAnggaranParagraf(
-        resolveKebutuhanAnggaranText(
-          tpl,
-          formatNumberMiliar(totalPaguExisting),
-          fallbackBudgetMeta
-        )
-      );
 
       setDurasiHari(String(tpl.durasiHari));
       setDurasiBulan(String(tpl.durasiBulan));
@@ -315,7 +232,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLokasiGambarUrl(tpl.lokasiGambarUrl);
 
       setStatusVerifikasi(editingProposal.statusVerifikasi);
-      setNamaKegiatanUtama(tpl.namaKegiatanUtama ?? '');
       setStatusManual(tpl.statusManual);
       setLinkDataRc(tpl.linkDataRc);
       setJumlahPembahasanBpbpk(String(tpl.jumlahPembahasanBpbpk ?? 0));
@@ -328,16 +244,9 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
           ).percentage
         )
       );
-      setReadiness(
-        deriveReadinessFromRcTable(
-          tpl.rcDetails,
-          editingProposal.readiness,
-          tpl.customRcItems
-        )
-      );
+      setReadiness(editingProposal.readiness);
       setRcTable(tpl.rcDetails);
       setCustomRcItems(tpl.customRcItems);
-      setAdditionalRcTables(tpl.additionalRcTables ?? []);
       setShowNewCustomRcForm(false);
       setNewCustomRcNama('');
       setNewCustomRcAcuan('');
@@ -360,12 +269,10 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLngInput('');
       setPickedAddress('');
 
-      setGambaranParagraf('');
       setLatarBelakang('');
       setDasarPenugasan(
         'Sinkronisasi Program Infrastruktur Cipta Karya BPBPK Nusa Tenggara Barat TA 2027–2030'
       );
-      setUrgensiParagraf('');
       setPrioritasNasional('PN 2 · Layanan Dasar Infrastruktur Permukiman');
       setManfaatKegiatan('');
       setLingkupText('');
@@ -379,7 +286,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setBiayaFisikMiliar('71.25');
       setBiayaSupervisiMiliar('3.75');
       setKeteranganAnggaran('');
-      setKebutuhanAnggaranParagraf('');
 
       setDurasiHari('540');
       setDurasiBulan('18');
@@ -394,7 +300,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLokasiGambarUrl(undefined);
 
       setStatusVerifikasi(StatusVerifikasi.MENUNGGU_KONREG);
-      setNamaKegiatanUtama('');
       setStatusManual('');
       setLinkDataRc('');
       setJumlahPembahasanBpbpk('0');
@@ -402,7 +307,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setReadiness(DEFAULT_READINESS);
       setRcTable(createEmptyRcTable());
       setCustomRcItems([]);
-      setAdditionalRcTables([]);
       setShowNewCustomRcForm(false);
       setNewCustomRcNama('');
       setNewCustomRcAcuan('');
@@ -499,7 +403,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
 
     const parsedLingkup = lingkupText
       .split('\n')
-      .map((line) => stripInlineFormat(line).replace(/^[-*•☐✓]\s*/, '').trim())
+      .map((line) => line.replace(/^[-*•☐✓]\s*/, '').trim())
       .filter(Boolean);
 
     const totalPaguSum = Number((y2027 + y2028 + y2029 + y2030).toFixed(2));
@@ -515,37 +419,14 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     const parsedBulan = Math.max(1, Math.round(parseNumberFlexible(durasiBulan) || 12));
     const parsedHari = Math.max(1, Math.round(parseNumberFlexible(durasiHari) || parsedBulan * 30));
 
-    const normalizedCustomRc = customRcItems.map((item, idx) => {
-      const flags = getRcChecklistFlags(item);
-      return {
-        ...item,
-        namaDokumen: item.namaDokumen.trim().slice(0, 200) || `Dokumen Tambahan ${idx + 1}`,
-        acuanStandar: (item.acuanStandar ?? '').trim().slice(0, 240),
-        ...flags,
-        status: item.status?.trim() || formatRcChecklistSummary(flags),
-        keterangan: (item.keterangan ?? '').trim().slice(0, 600),
-      };
-    });
-
-    const trimmedGambaranParagraf = gambaranParagraf.trim();
-    const trimmedUrgensiParagraf = urgensiParagraf.trim();
-    const trimmedLingkupParagraf = lingkupText.trim();
-    const trimmedAnggaranParagraf = kebutuhanAnggaranParagraf.trim();
-
     const templateDetails: ProposalTemplateDetails = {
       ...(editingProposal?.templateDetails?.riwayatPembahasan
         ? { riwayatPembahasan: editingProposal.templateDetails.riwayatPembahasan }
         : {}),
-      additionalRcTables,
-      namaKegiatanUtama: namaKegiatanUtama.trim(),
       provinsi: effectiveProvinsi,
       latarBelakang: latarBelakang.trim(),
       dasarPenugasan: dasarPenugasan.trim(),
       manfaatKegiatan: manfaatKegiatan.trim(),
-      gambaranUmumParagraf: trimmedGambaranParagraf,
-      urgensiStrategisParagraf: trimmedUrgensiParagraf,
-      lingkupPekerjaanParagraf: trimmedLingkupParagraf,
-      kebutuhanAnggaranParagraf: trimmedAnggaranParagraf,
       lingkupPekerjaan: parsedLingkup,
       biayaFisikMiliar: Number(parsedFisik.toFixed(2)),
       biayaSupervisiMiliar: Number(parsedSupervisi.toFixed(2)),
@@ -565,14 +446,20 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
         Math.round(parseNumberFlexible(jumlahPembahasanBpbpk) || 0)
       ),
       rcDetails: rcTable,
-      customRcItems: normalizedCustomRc,
+      customRcItems: customRcItems.map((item, idx) => {
+        const flags = getRcChecklistFlags(item);
+        return {
+          ...item,
+          namaDokumen: item.namaDokumen.trim().slice(0, 200) || `Dokumen Tambahan ${idx + 1}`,
+          acuanStandar: (item.acuanStandar ?? '').trim().slice(0, 240),
+          ...flags,
+          status: item.status?.trim() || formatRcChecklistSummary(flags),
+          keterangan: (item.keterangan ?? '').trim().slice(0, 600),
+        };
+      }),
     };
 
-    const derivedReadiness = deriveReadinessFromRcTable(
-      rcTable,
-      readiness,
-      normalizedCustomRc
-    );
+    const derivedReadiness = deriveReadinessFromRcTable(rcTable, readiness);
 
     const savedProposal: UsulanProgram = {
       id: editingProposal?.id ?? `usulan-${Date.now()}`,
@@ -639,9 +526,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     latarBelakang,
     dasarPenugasan,
     manfaatKegiatan,
-    gambaranParagraf,
-    urgensiParagraf,
-    kebutuhanAnggaranParagraf,
     waktuMulai,
     waktuSelesai,
     outputTambahan,
@@ -650,8 +534,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     lokasiGambarUrl,
     rcTable,
     customRcItems,
-    additionalRcTables,
-    namaKegiatanUtama,
     readiness,
     editingProposal,
     kodeUsulan,
@@ -813,105 +695,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const removeCustomRcItem = (id: string) => {
     setCustomRcItems((prev) => prev.filter((item) => item.id !== id));
     markFieldEdited();
-  };
-
-  const syncedPrimaryReadiness = useMemo(
-    () => deriveReadinessFromRcTable(rcTable, readiness, customRcItems),
-    [rcTable, readiness, customRcItems]
-  );
-
-  const visibleCoreReadiness = useMemo(
-    () =>
-      CORE_READINESS_META.filter(
-        (m) => !m.airMinumOnly || sektor === SektorCiptaKarya.AIR_MINUM
-      ),
-    [sektor]
-  );
-
-  const handleToggleCoreReadinessSynced = (key: keyof ReadinessCriteria) => {
-    const nextChecked = !syncedPrimaryReadiness[key];
-    const synced = syncRcEntryFromReadinessToggle(
-      rcTable,
-      customRcItems,
-      key,
-      nextChecked
-    );
-    setRcTable(synced.rcDetails);
-    setCustomRcItems(synced.customRcItems);
-    setReadiness((prev) =>
-      deriveReadinessFromRcTable(
-        synced.rcDetails,
-        { ...prev, [key]: nextChecked },
-        synced.customRcItems
-      )
-    );
-    markFieldEdited();
-  };
-
-  const handleAddAdditionalRcSection = () => {
-    const nextNumber = additionalRcTables.length + 2;
-    const newSection: AdditionalRcSection = {
-      id: `rc-kegiatan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      namaKegiatan: `Usulan Kegiatan ${nextNumber}`,
-      rcDetails: createEmptyRcTable(),
-      customRcItems: [],
-      readiness: {
-        dokumenPerencanaan: false,
-        dedRab: false,
-        kesiapanLahan: false,
-        dokumenLingkungan: false,
-        lembagaPengelola: false,
-        ipsda: false,
-      },
-      catatanTeknis: '',
-    };
-    setAdditionalRcTables((prev) => [...prev, newSection]);
-    markFieldEdited();
-  };
-
-  const handleUpdateAdditionalRcSection = (updatedSection: AdditionalRcSection) => {
-    setAdditionalRcTables((prev) =>
-      prev.map((sec) => (sec.id === updatedSection.id ? updatedSection : sec))
-    );
-    markFieldEdited();
-  };
-
-  const handleDeleteAdditionalRcSection = (sectionId: string) => {
-    setAdditionalRcTables((prev) => prev.filter((sec) => sec.id !== sectionId));
-    markFieldEdited();
-  };
-
-  const buildCompositeGambaran = (latar: string, dasar: string) => {
-    const parts: string[] = [];
-    if (latar.trim()) parts.push(`**Latar belakang:** ${latar.trim()}`);
-    if (dasar.trim()) parts.push(`**Dasar penugasan:** ${dasar.trim()}`);
-    return parts.join('\n');
-  };
-
-  const buildCompositeUrgensi = (pn: string, manfaat: string) => {
-    const parts: string[] = [];
-    if (pn.trim()) parts.push(`**Dukungan PN / PKPN / Prioritas:** ${pn.trim()}`);
-    if (manfaat.trim()) parts.push(`**Manfaat kegiatan:** ${manfaat.trim()}`);
-    return parts.join('\n');
-  };
-
-  const buildCompositeAnggaran = (
-    p27: string,
-    p28: string,
-    p29: string,
-    p30: string,
-    sd: SumberDana,
-    ket: string
-  ) => {
-    const paguObj = {
-      y2027: Math.max(0, parseNumberFlexible(p27)),
-      y2028: Math.max(0, parseNumberFlexible(p28)),
-      y2029: Math.max(0, parseNumberFlexible(p29)),
-      y2030: Math.max(0, parseNumberFlexible(p30)),
-    };
-    const total = getTotalPaguUsulan(paguObj);
-    const meta = ket.trim() || `${sd} · ${formatActiveYears(paguObj)}`;
-    return `Estimasi total kebutuhan anggaran sebesar **Rp ${formatNumberMiliar(total)} Miliar** (${meta})`;
   };
 
   const triggerManualSave = (keepOpen: boolean) => {
@@ -1228,135 +1011,85 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
               2. Gambaran Umum, Urgensi Strategis & Lingkup Pekerjaan
             </div>
 
-            {/* Gambaran Umum */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <InlineFormattedParagraphEditor
-                label="Gambaran Umum (Sinkron dengan Profil Usulan)"
-                value={gambaranParagraf}
-                onChange={(val) => {
-                  setGambaranParagraf(val);
-                  markFieldEdited();
-                }}
-                ariaLabel="Paragraf Gambaran Umum Formulir"
-                placeholder="Tulis gambaran umum... Gunakan **teks** untuk Bold, *teks* untuk Italic, dan tombol 1.2.3 untuk penomoran."
-                rows={4}
-                showActions={false}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/80">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Isian Terstruktur — Latar Belakang
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={latarBelakang}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const prevComposite = buildCompositeGambaran(latarBelakang, dasarPenugasan);
-                      setLatarBelakang(next);
-                      if (!gambaranParagraf.trim() || gambaranParagraf.trim() === prevComposite.trim()) {
-                        setGambaranParagraf(buildCompositeGambaran(next, dasarPenugasan));
-                      }
-                      markFieldEdited();
-                    }}
-                    placeholder="Jelaskan latar belakang pelaksanaan kegiatan..."
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Isian Terstruktur — Dasar Penugasan
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={dasarPenugasan}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const prevComposite = buildCompositeGambaran(latarBelakang, dasarPenugasan);
-                      setDasarPenugasan(next);
-                      if (!gambaranParagraf.trim() || gambaranParagraf.trim() === prevComposite.trim()) {
-                        setGambaranParagraf(buildCompositeGambaran(latarBelakang, next));
-                      }
-                      markFieldEdited();
-                    }}
-                    placeholder="Dasar penugasan, dokumen perencanaan induk, atau arahan strategis..."
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
-                  />
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Gambaran Umum — Latar Belakang
+                </label>
+                <textarea
+                  rows={2}
+                  value={latarBelakang}
+                  onChange={(e) => {
+                    setLatarBelakang(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Jelaskan latar belakang pelaksanaan kegiatan..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Gambaran Umum — Dasar Penugasan
+                </label>
+                <textarea
+                  rows={2}
+                  value={dasarPenugasan}
+                  onChange={(e) => {
+                    setDasarPenugasan(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Dasar penugasan, dokumen perencanaan induk, atau arahan strategis..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
               </div>
             </div>
 
-            {/* Urgensi Strategis */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <InlineFormattedParagraphEditor
-                label="Urgensi Strategis (Sinkron dengan Profil Usulan)"
-                value={urgensiParagraf}
-                onChange={(val) => {
-                  setUrgensiParagraf(val);
-                  markFieldEdited();
-                }}
-                ariaLabel="Paragraf Urgensi Strategis Formulir"
-                placeholder="Tulis urgensi strategis... Gunakan **teks** untuk Bold, *teks* untuk Italic, dan tombol 1.2.3 untuk penomoran."
-                rows={4}
-                showActions={false}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/80">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Isian Terstruktur — Dukungan PN / PKPN / Prioritas Lainnya
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={prioritasNasional}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const prevComposite = buildCompositeUrgensi(prioritasNasional, manfaatKegiatan);
-                      setPrioritasNasional(next);
-                      if (!urgensiParagraf.trim() || urgensiParagraf.trim() === prevComposite.trim()) {
-                        setUrgensiParagraf(buildCompositeUrgensi(next, manfaatKegiatan));
-                      }
-                      markFieldEdited();
-                    }}
-                    placeholder="Jelaskan dukungan kegiatan terhadap PN, PKPN, dan/atau prioritas lainnya..."
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Isian Terstruktur — Manfaat Kegiatan
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={manfaatKegiatan}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const prevComposite = buildCompositeUrgensi(prioritasNasional, manfaatKegiatan);
-                      setManfaatKegiatan(next);
-                      if (!urgensiParagraf.trim() || urgensiParagraf.trim() === prevComposite.trim()) {
-                        setUrgensiParagraf(buildCompositeUrgensi(prioritasNasional, next));
-                      }
-                      markFieldEdited();
-                    }}
-                    placeholder="Jelaskan manfaat langsung kegiatan bagi wilayah & masyarakat..."
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
-                  />
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Urgensi Strategis — Dukungan PN / PKPN / Prioritas Lainnya
+                </label>
+                <textarea
+                  rows={2}
+                  value={prioritasNasional}
+                  onChange={(e) => {
+                    setPrioritasNasional(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Jelaskan dukungan kegiatan terhadap PN, PKPN, dan/atau prioritas lainnya..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Urgensi Strategis — Manfaat Kegiatan
+                </label>
+                <textarea
+                  rows={2}
+                  value={manfaatKegiatan}
+                  onChange={(e) => {
+                    setManfaatKegiatan(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Jelaskan manfaat langsung kegiatan bagi wilayah & masyarakat..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
               </div>
             </div>
 
-            {/* Lingkup Pekerjaan */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <InlineFormattedParagraphEditor
-                label="Lingkup Pekerjaan (Sinkron dengan Profil Usulan — Bold, Italic, 1.2.3)"
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Lingkup Pekerjaan (1 baris per rincian lingkup pekerjaan)
+              </label>
+              <textarea
+                rows={3}
                 value={lingkupText}
-                onChange={(val) => {
-                  setLingkupText(val);
+                onChange={(e) => {
+                  setLingkupText(e.target.value);
                   markFieldEdited();
                 }}
-                ariaLabel="Paragraf Lingkup Pekerjaan Formulir"
-                placeholder={'Pembangunan Intake & IPA Kapasitas 100 L/detik\nPemasangan Jaringan Perpipaan Transmisi & Distribusi Utama'}
-                rows={5}
-                showActions={false}
+                placeholder={'Pembangunan Intake & IPA Kapasitas 100 L/detik\nPemasangan Jaringan Perpipaan Transmisi & Distribusi Utama\nPembangunan Reservoir Pelayanan'}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
             </div>
           </section>
@@ -1399,14 +1132,12 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {(
-                  [
-                    { key: '2027', label: 'TA 2027', val: pagu2027, setter: setPagu2027 },
-                    { key: '2028', label: 'TA 2028', val: pagu2028, setter: setPagu2028 },
-                    { key: '2029', label: 'TA 2029', val: pagu2029, setter: setPagu2029 },
-                    { key: '2030', label: 'TA 2030', val: pagu2030, setter: setPagu2030 },
-                  ] as const
-                ).map((item) => (
+                {[
+                  { label: 'TA 2027', val: pagu2027, setter: setPagu2027 },
+                  { label: 'TA 2028', val: pagu2028, setter: setPagu2028 },
+                  { label: 'TA 2029', val: pagu2029, setter: setPagu2029 },
+                  { label: 'TA 2030', val: pagu2030, setter: setPagu2030 },
+                ].map((item) => (
                   <div key={item.label}>
                     <label className="block text-[11px] text-slate-600 mb-1">{item.label}</label>
                     <input
@@ -1414,31 +1145,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                       inputMode="decimal"
                       value={item.val}
                       onChange={(e) => {
-                        const nextVal = e.target.value;
-                        const prevComp = buildCompositeAnggaran(
-                          pagu2027,
-                          pagu2028,
-                          pagu2029,
-                          pagu2030,
-                          sumberDana,
-                          keteranganAnggaran
-                        );
-                        item.setter(nextVal);
-                        if (
-                          !kebutuhanAnggaranParagraf.trim() ||
-                          kebutuhanAnggaranParagraf.trim() === prevComp.trim()
-                        ) {
-                          setKebutuhanAnggaranParagraf(
-                            buildCompositeAnggaran(
-                              item.key === '2027' ? nextVal : pagu2027,
-                              item.key === '2028' ? nextVal : pagu2028,
-                              item.key === '2029' ? nextVal : pagu2029,
-                              item.key === '2030' ? nextVal : pagu2030,
-                              sumberDana,
-                              keteranganAnggaran
-                            )
-                          );
-                        }
+                        item.setter(e.target.value);
                         markFieldEdited();
                       }}
                       placeholder="0"
@@ -1486,31 +1193,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                   <select
                     value={sumberDana}
                     onChange={(e) => {
-                      const nextSd = e.target.value as SumberDana;
-                      const prevComp = buildCompositeAnggaran(
-                        pagu2027,
-                        pagu2028,
-                        pagu2029,
-                        pagu2030,
-                        sumberDana,
-                        keteranganAnggaran
-                      );
-                      setSumberDana(nextSd);
-                      if (
-                        !kebutuhanAnggaranParagraf.trim() ||
-                        kebutuhanAnggaranParagraf.trim() === prevComp.trim()
-                      ) {
-                        setKebutuhanAnggaranParagraf(
-                          buildCompositeAnggaran(
-                            pagu2027,
-                            pagu2028,
-                            pagu2029,
-                            pagu2030,
-                            nextSd,
-                            keteranganAnggaran
-                          )
-                        );
-                      }
+                      setSumberDana(e.target.value as SumberDana);
                       markFieldEdited();
                     }}
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-700"
@@ -1532,80 +1215,47 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                   type="text"
                   value={keteranganAnggaran}
                   onChange={(e) => {
-                    const nextKet = e.target.value;
-                    const prevComp = buildCompositeAnggaran(
-                      pagu2027,
-                      pagu2028,
-                      pagu2029,
-                      pagu2030,
-                      sumberDana,
-                      keteranganAnggaran
-                    );
-                    setKeteranganAnggaran(nextKet);
-                    if (
-                      !kebutuhanAnggaranParagraf.trim() ||
-                      kebutuhanAnggaranParagraf.trim() === prevComp.trim()
-                    ) {
-                      setKebutuhanAnggaranParagraf(
-                        buildCompositeAnggaran(
-                          pagu2027,
-                          pagu2028,
-                          pagu2029,
-                          pagu2030,
-                          sumberDana,
-                          nextKet
-                        )
-                      );
-                    }
+                    setKeteranganAnggaran(e.target.value);
                     markFieldEdited();
                   }}
                   placeholder={`${sumberDana} · TA 2027–2030`}
                   className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
                 />
               </div>
-
-              <div className="pt-2 border-t border-slate-200/80">
-                <InlineFormattedParagraphEditor
-                  label="Narasi Kebutuhan Anggaran (Sinkron dengan Profil Usulan)"
-                  value={kebutuhanAnggaranParagraf}
-                  onChange={(val) => {
-                    setKebutuhanAnggaranParagraf(val);
-                    markFieldEdited();
-                  }}
-                  ariaLabel="Paragraf Kebutuhan Anggaran Formulir"
-                  placeholder="Contoh: Estimasi total kebutuhan anggaran sebesar **Rp 25,00 Miliar** (APBN Rupiah Murni · TA 2027)"
-                  rows={3}
-                  showActions={false}
-                />
-              </div>
             </div>
 
             {/* Output & Outcome */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <InlineFormattedParagraphEditor
-                label="Output (Sinkron dengan Profil Usulan)"
-                value={outputTambahan}
-                onChange={(val) => {
-                  setOutputTambahan(val);
-                  markFieldEdited();
-                }}
-                ariaLabel="Paragraf Output Formulir"
-                placeholder="Contoh: 5.000 Sambungan Rumah"
-                rows={3}
-                showActions={false}
-              />
-              <InlineFormattedParagraphEditor
-                label="Outcome (Sinkron dengan Profil Usulan)"
-                value={outcomeTambahan}
-                onChange={(val) => {
-                  setOutcomeTambahan(val);
-                  markFieldEdited();
-                }}
-                ariaLabel="Paragraf Outcome Formulir"
-                placeholder="Contoh: Peningkatan cakupan layanan air minum aman"
-                rows={3}
-                showActions={false}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Output (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={outputTambahan}
+                  onChange={(e) => {
+                    setOutputTambahan(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Contoh: 5.000 Sambungan Rumah"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Outcome (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={outcomeTambahan}
+                  onChange={(e) => {
+                    setOutcomeTambahan(e.target.value);
+                    markFieldEdited();
+                  }}
+                  placeholder="Contoh: Peningkatan cakupan layanan air minum aman"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
+                />
+              </div>
             </div>
           </section>
 
@@ -1695,22 +1345,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
               <span className="text-[11px] text-slate-500">
                 Centang Status (Ada / Kurang / Sesuai), isi Keterangan, atau tambah dokumen RC baru
               </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Nama Kegiatan 1 (Tabel Detail RC Utama)
-              </label>
-              <input
-                type="text"
-                value={namaKegiatanUtama}
-                onChange={(e) => {
-                  setNamaKegiatanUtama(e.target.value);
-                  markFieldEdited();
-                }}
-                placeholder={namaProgram || 'Nama kegiatan utama...'}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-700"
-              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1849,13 +1483,13 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                             />
                           </td>
                         ))}
-                        <td className="py-1.5 px-2 border-l border-slate-200 align-top">
-                          <InlineFormattedCellEditor
+                        <td className="py-1.5 px-2 border-l border-slate-200 align-middle">
+                          <input
+                            type="text"
                             value={entry.keterangan}
-                            onChange={(val) => updateRcCell(row.key, 'keterangan', val)}
+                            onChange={(e) => updateRcCell(row.key, 'keterangan', e.target.value)}
                             placeholder={row.placeholderNote}
-                            ariaLabel={`Keterangan ${docLabel}`}
-                            rows={2}
+                            className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:border-blue-700"
                           />
                         </td>
                       </tr>
@@ -1916,15 +1550,14 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                         ))}
                         <td className="py-2 px-2 border-l border-slate-200 align-top">
                           <div className="flex items-start gap-1.5">
-                            <InlineFormattedCellEditor
+                            <input
+                              type="text"
                               value={item.keterangan}
-                              onChange={(val) =>
-                                updateCustomRcField(item.id, 'keterangan', val)
+                              onChange={(e) =>
+                                updateCustomRcField(item.id, 'keterangan', e.target.value)
                               }
                               placeholder="Keterangan dokumen tambahan..."
-                              ariaLabel={`Keterangan ${item.namaDokumen}`}
-                              rows={2}
-                              className="flex-1 min-w-0"
+                              className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded focus:outline-none focus:border-blue-700"
                             />
                             <button
                               type="button"
@@ -2110,51 +1743,9 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
               )}
             </div>
 
-            {/* 6/5 Indikator Inti RC — Kegiatan 1 (sinkron 2 arah dengan tabel di atas) */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#061459]">
-                  {visibleCoreReadiness.length} Indikator Inti Readiness Criteria (RC) — Kegiatan 1
-                </span>
-                <span className="text-[11px] font-mono font-semibold text-blue-700">
-                  {visibleCoreReadiness.filter((m) => syncedPrimaryReadiness[m.key]).length}/
-                  {visibleCoreReadiness.length} terpenuhi
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {visibleCoreReadiness.map((meta) => {
-                  const isChecked = Boolean(syncedPrimaryReadiness[meta.key]);
-                  return (
-                    <button
-                      key={meta.key}
-                      type="button"
-                      onClick={() => handleToggleCoreReadinessSynced(meta.key)}
-                      className={`text-left p-2.5 rounded-lg border transition-colors flex items-start gap-2 cursor-pointer ${
-                        isChecked
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {isChecked ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <Circle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold leading-snug">{meta.label}</div>
-                        <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
-                          {meta.desc}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Catatan Teknis &amp; Tindak Lanjut Verifikasi Balai — Kegiatan 1
+                Catatan Verifikasi Tambahan (Opsional)
               </label>
               <textarea
                 rows={2}
@@ -2166,40 +1757,6 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                 placeholder="Catatan tindak lanjut Konreg atau sinkronisasi lintas sektor..."
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
-            </div>
-
-            {/* Kegiatan 2+ (Sinkron dengan Profil Usulan) */}
-            <div className="space-y-3 pt-2 border-t border-slate-200">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold text-[#0b3c7c]">
-                    Detail Status RC — Kegiatan 2 &amp; Seterusnya
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Seluruh perubahan di sini otomatis sinkron dengan Profil Usulan.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddAdditionalRcSection}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0b3c7c] hover:bg-blue-900 rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Kegiatan {additionalRcTables.length + 2}</span>
-                </button>
-              </div>
-              {additionalRcTables.map((sec, idx) => (
-                <AdditionalRcSectionCard
-                  key={sec.id}
-                  section={sec}
-                  sectionNumber={idx + 2}
-                  sektor={sektor}
-                  canEdit={true}
-                  onChange={handleUpdateAdditionalRcSection}
-                  onDelete={handleDeleteAdditionalRcSection}
-                  onSave={editingProposal ? () => triggerManualSave(true) : undefined}
-                />
-              ))}
             </div>
           </section>
         </div>
