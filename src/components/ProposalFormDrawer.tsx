@@ -160,6 +160,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
 
   const markFieldEdited = useCallback(() => {
     setEditVersion((v) => v + 1);
+    setAutoSaveNote(null);
   }, []);
 
   const { suggestions, isLoading, selectSuggestion, clearSuggestions } =
@@ -552,20 +553,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     catatanTeknis,
   ]);
 
-  // Debounced auto-save when editing an existing proposal
-  useEffect(() => {
-    if (!isOpen || !editingProposal || !onAutoSave || editVersion === 0) return;
-
-    const timer = window.setTimeout(() => {
-      const result = buildValidatedProposal();
-      if (!result.ok) return;
-      setFormError(null);
-      onAutoSave(result.proposal, result.resolvedObj);
-      setAutoSaveNote('Tersimpan otomatis');
-    }, 450);
-
-    return () => window.clearTimeout(timer);
-  }, [isOpen, editingProposal, onAutoSave, editVersion, buildValidatedProposal]);
+  // Simpan hanya dilakukan secara manual melalui tombol Simpan / Simpan Perubahan
 
   if (!isOpen) return null;
 

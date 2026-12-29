@@ -2512,7 +2512,6 @@ function DashboardWorkspace() {
             setDrawerOpen(false);
             setEditingProposal(null);
           }}
-          onAutoSave={(saved, resolved) => void handleAutoSaveProposal(saved, resolved)}
           onSave={(saved, resolved, keepOpen) =>
             void handleSaveProposal(saved, resolved, keepOpen)
           }
