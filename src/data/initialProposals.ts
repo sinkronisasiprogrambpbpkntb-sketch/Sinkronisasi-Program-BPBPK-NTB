@@ -1,5 +1,4 @@
 import {
-  AdditionalRcSection,
   CustomRcDocumentEntry,
   DiscussionFollowUpStatus,
   DiscussionForumType,
@@ -1656,69 +1655,6 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
             };
           })
       : [],
-    additionalRcTables: Array.isArray(d.additionalRcTables)
-      ? d.additionalRcTables
-          .filter(
-            (sec): sec is AdditionalRcSection =>
-              Boolean(sec && typeof sec === 'object')
-          )
-          .map((sec, secIdx) => {
-            const secRc = createEmptyRcTable();
-            const rawSecRc: Partial<Record<RcDocKey, RcDocumentEntry>> =
-              sec.rcDetails && typeof sec.rcDetails === 'object' ? sec.rcDetails : {};
-            for (const row of KEMENPU_RC_ROWS) {
-              const incoming = rawSecRc[row.key];
-              if (incoming && typeof incoming === 'object') {
-                const flags = getRcChecklistFlags(incoming);
-                secRc[row.key] = {
-                  ...flags,
-                  status: incoming.status?.trim() || formatRcChecklistSummary(flags),
-                  keterangan: typeof incoming.keterangan === 'string' ? incoming.keterangan : '',
-                  ...(incoming.customLabel ? { customLabel: String(incoming.customLabel).trim() } : {}),
-                };
-              }
-            }
-            const cleanCustom = Array.isArray(sec.customRcItems)
-              ? sec.customRcItems
-                  .filter(
-                    (item): item is CustomRcDocumentEntry =>
-                      Boolean(
-                        item && typeof item === 'object' && typeof item.namaDokumen === 'string'
-                      )
-                  )
-                  .map((item, idx) => {
-                    const flags = getRcChecklistFlags(item);
-                    return {
-                      id:
-                        typeof item.id === 'string' && item.id.trim()
-                          ? item.id.trim()
-                          : `add-rc-${secIdx}-${idx + 1}`,
-                      namaDokumen: item.namaDokumen.trim() || `Dokumen Tambahan ${idx + 1}`,
-                      acuanStandar:
-                        typeof item.acuanStandar === 'string' ? item.acuanStandar.trim() : '',
-                      ...flags,
-                      status: item.status?.trim() || formatRcChecklistSummary(flags),
-                      keterangan: typeof item.keterangan === 'string' ? item.keterangan : '',
-                    };
-                  })
-              : [];
-            return {
-              id:
-                typeof sec.id === 'string' && sec.id.trim()
-                  ? sec.id.trim()
-                  : `rc-kegiatan-${secIdx + 2}`,
-              namaKegiatan:
-                typeof sec.namaKegiatan === 'string' && sec.namaKegiatan.trim()
-                  ? sec.namaKegiatan.trim()
-                  : `Usulan Kegiatan ${secIdx + 2}`,
-              ...(typeof sec.skorRc === 'number' && Number.isFinite(sec.skorRc)
-                ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(1)))) }
-                : {}),
-              rcDetails: secRc,
-              customRcItems: cleanCustom,
-            };
-          })
-      : [],
   };
 }
 
@@ -1774,24 +1710,6 @@ export function formatRcChecklistSummary(flags: {
   if (flags.kurang) parts.push('Kurang');
   if (flags.sesuai) parts.push('Sesuai');
   return parts.join(', ');
-}
-
-export function createEmptyRcTable(): Record<RcDocKey, RcDocumentEntry> {
-  return {
-    rencanaInduk: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    fsDedRab: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    suratMinatKepalaDaerah: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    sertifikatLahan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    dokumenLingkungan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    lainnya: {
-      status: '',
-      ada: false,
-      kurang: false,
-      sesuai: false,
-      keterangan: '',
-      customLabel: 'Lainnya (silakan tambahkan)',
-    },
-  };
 }
 
 export function deriveReadinessFromRcTable(
