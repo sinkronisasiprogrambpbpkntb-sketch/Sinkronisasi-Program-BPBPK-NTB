@@ -25,11 +25,14 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  deriveReadinessFromRcTable,
   formatActiveYears,
+  formatSkorRc,
   getRcChecklistFlags,
+  getReadinessScore,
   KEMENPU_RC_ROWS,
 } from '../data/initialProposals';
-import { ReadinessCriteria, SektorCiptaKarya } from '../types/ciptaKarya';
+import { AdditionalRcSection, ReadinessCriteria, SektorCiptaKarya } from '../types/ciptaKarya';
 import {
   createProposalProfilePdfPreview,
   ProposalProfilePdfInput,
@@ -232,6 +235,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
   const customRcItems = useMemo(
     () => pdfInput.customRcItems ?? details.customRcItems ?? [],
     [pdfInput.customRcItems, details.customRcItems]
+  );
+  const additionalRcTables = useMemo<AdditionalRcSection[]>(
+    () => details.additionalRcTables ?? [],
+    [details.additionalRcTables]
   );
   const totalDetailDocs = KEMENPU_RC_ROWS.length + customRcItems.length;
   const detailSummaryCounts = useMemo(() => {
@@ -785,7 +792,7 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                       </h4>
                     </div>
                     <span className="font-mono text-xs font-bold text-amber-200">
-                      Skor RC: {rcPercentage}%
+                      Skor RC: {formatSkorRc(rcPercentage)}%
                     </span>
                   </div>
 
@@ -899,7 +906,10 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                         </h3>
                         <div className="mt-0.5 text-xs font-semibold text-[#476691] uppercase tracking-wide">
                           {proposal.kodeUsulan} · {proposal.kabupatenKota} · Skor RC:{' '}
-                          {rcPercentage}% · Total {detailSummaryCounts.total} Dokumen RC
+                          {formatSkorRc(rcPercentage)}% · Total {detailSummaryCounts.total} Dokumen RC
+                          {details.namaKegiatanUtama?.trim()
+                            ? ` · ${details.namaKegiatanUtama.trim()}`
+                            : ''}
                         </div>
                       </div>
                     </div>
@@ -967,12 +977,12 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                       <div className="flex items-center gap-2">
                         <FileCheck2 className="w-4 h-4 text-[#E89611] shrink-0" />
                         <h4 className="text-xs sm:text-sm font-bold text-white">
-                          Rincian Lengkap Status <span className="italic">Readiness Criteria</span>{' '}
-                          (RC)
+                          Kegiatan 1 · {details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status'}{' '}
+                          <span className="italic">Readiness Criteria</span> (RC)
                         </h4>
                       </div>
                       <span className="font-mono text-xs font-bold text-amber-200">
-                        {detailSummaryCounts.total} Dokumen · Skor RC: {rcPercentage}%
+                        {detailSummaryCounts.total} Dokumen · Skor RC: {formatSkorRc(rcPercentage)}%
                       </span>
                     </div>
 
@@ -1145,6 +1155,210 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                       </div>
                     </div>
                   </div>
+
+                  {/* Kegiatan 2 & Tambahan Lainnya (jika terisi) */}
+                  {additionalRcTables.map((sec, secIdx) => {
+                    const kegNum = secIdx + 2;
+                    const secCustom = sec.customRcItems ?? [];
+                    const secTotal = KEMENPU_RC_ROWS.length + secCustom.length;
+                    let secAda = 0;
+                    let secKurang = 0;
+                    let secSesuai = 0;
+                    KEMENPU_RC_ROWS.forEach((row) => {
+                      const f = getRcChecklistFlags(sec.rcDetails?.[row.key]);
+                      if (f.ada) secAda += 1;
+                      if (f.kurang) secKurang += 1;
+                      if (f.sesuai) secSesuai += 1;
+                    });
+                    secCustom.forEach((item) => {
+                      const f = getRcChecklistFlags(item);
+                      if (f.ada) secAda += 1;
+                      if (f.kurang) secKurang += 1;
+                      if (f.sesuai) secSesuai += 1;
+                    });
+                    const baseR: ReadinessCriteria = {
+                      dokumenPerencanaan: Boolean(sec.readiness?.dokumenPerencanaan),
+                      dedRab: Boolean(sec.readiness?.dedRab),
+                      kesiapanLahan: Boolean(sec.readiness?.kesiapanLahan),
+                      dokumenLingkungan: Boolean(sec.readiness?.dokumenLingkungan),
+                      lembagaPengelola: Boolean(sec.readiness?.lembagaPengelola),
+                      ...(proposal.sektor === SektorCiptaKarya.AIR_MINUM ||
+                      sec.readiness?.ipsda !== undefined
+                        ? { ipsda: Boolean(sec.readiness?.ipsda) }
+                        : {}),
+                    };
+                    const secReadiness = deriveReadinessFromRcTable(
+                      sec.rcDetails ?? {},
+                      baseR,
+                      secCustom
+                    );
+                    const secScore = getReadinessScore(
+                      secReadiness,
+                      sec.skorRc,
+                      proposal.sektor
+                    ).percentage;
+                    const visibleCore = CORE_READINESS_PREVIEW_META.filter(
+                      (item) =>
+                        !item.airMinumOnly || proposal.sektor === SektorCiptaKarya.AIR_MINUM
+                    );
+
+                    return (
+                      <div key={`sheet-add-keg-${sec.id}`} className="space-y-3 pt-3 border-t-2 border-dashed border-[#C7D3E8]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2 bg-[#F8FAFE]">
+                            <div className="text-[11px] font-medium text-slate-500">
+                              Status Verifikasi / Matriks
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold text-[#061459]">
+                              {sec.statusManual?.trim() || '—'}
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2 bg-[#F8FAFE]">
+                            <div className="text-[11px] font-medium text-slate-500">
+                              Pembahasan BPBPK NTB
+                            </div>
+                            <div className="mt-0.5 font-mono text-xs font-bold text-[#061459] tabular-nums">
+                              {sec.jumlahPembahasanBpbpk ?? 0} Kali Pembahasan
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2 bg-[#F8FAFE]">
+                            <div className="text-[11px] font-medium text-slate-500">
+                              Kelengkapan Dokumen RC
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold text-slate-800 font-mono tabular-nums">
+                              Ada {secAda}/{secTotal} · Sesuai {secSesuai}/{secTotal} · Kurang{' '}
+                              {secKurang}/{secTotal}
+                            </div>
+                          </div>
+                          <div className="border border-[#C7D3E8] rounded-xl px-3.5 py-2 bg-[#F8FAFE]">
+                            <div className="text-[11px] font-medium text-slate-500">
+                              Tautan Berkas / Data RC
+                            </div>
+                            <div className="mt-0.5 text-xs font-medium text-slate-700 truncate">
+                              {sec.linkDataRc?.trim() || 'Belum diisi'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
+                          <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                            <h4 className="text-xs sm:text-sm font-bold text-white">
+                              Kegiatan {kegNum} · {sec.namaKegiatan || `Kegiatan ${kegNum}`}
+                            </h4>
+                            <span className="font-mono text-xs font-bold text-amber-200">
+                              {secTotal} Dokumen · Skor RC: {formatSkorRc(secScore)}%
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full border-collapse text-[11px]">
+                              <thead>
+                                <tr className="bg-[#EEF2FA] border-b border-[#C7D3E8] text-[#061459]">
+                                  <th className="py-1.5 px-2 text-center font-bold border-r border-[#C7D3E8] w-9">No</th>
+                                  <th className="py-1.5 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[22%]">Dokumen RC</th>
+                                  <th className="py-1.5 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[21%]">Acuan / Standar</th>
+                                  <th className="py-1.5 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-10">Ada</th>
+                                  <th className="py-1.5 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">Kurang</th>
+                                  <th className="py-1.5 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">Sesuai</th>
+                                  <th className="py-1.5 px-2 text-center font-bold border-r border-[#C7D3E8] w-[13%]">Status Detail</th>
+                                  <th className="py-1.5 px-2.5 text-left font-bold">Keterangan</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#C7D3E8] text-slate-700">
+                                {KEMENPU_RC_ROWS.map((row, idx) => {
+                                  const entry = sec.rcDetails?.[row.key] ?? { status: '', keterangan: '' };
+                                  const flags = getRcChecklistFlags(entry);
+                                  const statusMeta = getRcDetailStatusMeta(flags);
+                                  const docLabel =
+                                    row.key === 'lainnya' && entry.customLabel?.trim()
+                                      ? entry.customLabel
+                                      : row.defaultLabel;
+                                  return (
+                                    <tr key={`sheet-keg${kegNum}-${row.key}`}>
+                                      <td className="py-1.5 px-2 border-r border-[#C7D3E8] text-center font-mono text-slate-500">{idx + 1}</td>
+                                      <td className="py-1.5 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459]">{docLabel}</td>
+                                      <td className="py-1.5 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600">{row.placeholderNote}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700">{flags.ada ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700">{flags.kurang ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700">{flags.sesuai ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-2 border-r border-[#C7D3E8] text-center">
+                                        <span className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}>
+                                          {statusMeta.label}
+                                        </span>
+                                      </td>
+                                      <td className="py-1.5 px-2.5 whitespace-pre-wrap">{entry.keterangan || '—'}</td>
+                                    </tr>
+                                  );
+                                })}
+                                {secCustom.map((item, cIdx) => {
+                                  const flags = getRcChecklistFlags(item);
+                                  const statusMeta = getRcDetailStatusMeta(flags);
+                                  return (
+                                    <tr key={`sheet-keg${kegNum}-c-${item.id}`}>
+                                      <td className="py-1.5 px-2 border-r border-[#C7D3E8] text-center font-mono text-[#061459]">
+                                        {KEMENPU_RC_ROWS.length + cIdx + 1}
+                                      </td>
+                                      <td className="py-1.5 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459]">{item.namaDokumen}</td>
+                                      <td className="py-1.5 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600">{item.acuanStandar || '—'}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700">{flags.ada ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700">{flags.kurang ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700">{flags.sesuai ? '✓' : '—'}</td>
+                                      <td className="py-1.5 px-2 border-r border-[#C7D3E8] text-center">
+                                        <span className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}>
+                                          {statusMeta.label}
+                                        </span>
+                                      </td>
+                                      <td className="py-1.5 px-2.5 whitespace-pre-wrap">{item.keterangan || '—'}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                          <div className="lg:col-span-7 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden">
+                            <div className="px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                              <h4 className="text-xs font-bold text-white">
+                                {visibleCore.length} Indikator Inti Readiness Criteria (RC) — Kegiatan {kegNum}
+                              </h4>
+                            </div>
+                            <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {visibleCore.map((item) => {
+                                const checked = Boolean(secReadiness[item.key]);
+                                return (
+                                  <div
+                                    key={`sheet-keg${kegNum}-core-${item.key}`}
+                                    className="flex items-start gap-2 p-2 rounded-lg bg-[#F8FAFE] border border-[#C7D3E8]"
+                                  >
+                                    {checked ? (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    ) : (
+                                      <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="text-[11px] font-semibold text-slate-800">{item.label}</div>
+                                      <div className="text-[10px] text-slate-500">{item.desc}</div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div className="lg:col-span-5 bg-white border border-[#C7D3E8] rounded-xl overflow-hidden flex flex-col">
+                            <div className="px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                              <h4 className="text-xs font-bold text-white">
+                                Catatan Teknis — Kegiatan {kegNum}
+                              </h4>
+                            </div>
+                            <div className="p-3.5 text-[11px] text-slate-700 leading-relaxed whitespace-pre-wrap">
+                              {sec.catatanTeknis?.trim() || `Belum ada catatan teknis tambahan untuk Kegiatan ${kegNum}.`}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
 
                   {/* Pengesahan di Bagian Bawah Detail Status RC (di bawah 5 Indikator Inti RC) */}
                   {signatureBlockNode}

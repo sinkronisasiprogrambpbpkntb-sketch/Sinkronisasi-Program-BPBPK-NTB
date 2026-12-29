@@ -19,6 +19,7 @@ import {
 import {
   formatActiveYears,
   formatRpMiliar,
+  formatSkorRc,
   getReadinessScore,
   getTotalPaguUsulan,
   SEKTOR_SHORT_LABELS,
@@ -78,39 +79,23 @@ const ManualRcCellInput: React.FC<ManualRcCellInputProps> = ({
   ariaLabel,
   onCommit,
 }) => {
-  const [draft, setDraft] = useState<string>(String(value));
+  const [draft, setDraft] = useState<string>(() => formatSkorRc(value));
   const [isDirty, setIsDirty] = useState<boolean>(false);
 
   useEffect(() => {
-    setDraft(String(value));
+    setDraft(formatSkorRc(value));
     setIsDirty(false);
   }, [value]);
-
-  useEffect(() => {
-    if (!isDirty) return;
-    const parsed = tryParseNumberFlexible(draft);
-    if (parsed === null || parsed < 0 || parsed > 100) return;
-
-    const timer = window.setTimeout(() => {
-      const clamped = Math.min(100, Math.max(0, Number(parsed.toFixed(1))));
-      if (clamped !== value || !hasExplicitManual) {
-        onCommit(clamped);
-      }
-      setIsDirty(false);
-    }, 650);
-
-    return () => window.clearTimeout(timer);
-  }, [draft, isDirty, value, hasExplicitManual, onCommit]);
 
   const commit = () => {
     setIsDirty(false);
     const parsed = tryParseNumberFlexible(draft);
     if (parsed === null) {
-      setDraft(String(value));
+      setDraft(formatSkorRc(value));
       return;
     }
     const clamped = Math.min(100, Math.max(0, Number(parsed.toFixed(1))));
-    setDraft(String(clamped));
+    setDraft(formatSkorRc(clamped));
     if (clamped !== value || !hasExplicitManual) {
       onCommit(clamped);
     }
@@ -123,7 +108,7 @@ const ManualRcCellInput: React.FC<ManualRcCellInputProps> = ({
     >
       <div
         className="inline-flex items-center bg-amber-50/90 border-2 border-[#E89611] rounded-lg px-2 py-1 shadow-xs focus-within:border-[#061459] focus-within:ring-2 focus-within:ring-[#E89611]/30 w-20"
-        title="Ketik Skor RC manual (0–100) lalu klik tombol simpan atau tekan Enter"
+        title="Ketik Skor RC manual (0–100, gunakan koma untuk desimal) lalu klik tombol simpan atau tekan Enter"
       >
         <input
           type="text"
@@ -134,13 +119,13 @@ const ManualRcCellInput: React.FC<ManualRcCellInputProps> = ({
             setDraft(e.target.value);
             setIsDirty(true);
           }}
-          onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              (e.currentTarget as HTMLInputElement).blur();
+              commit();
             }
           }}
+          placeholder="0,0"
           className="w-full font-mono text-base font-extrabold tabular-nums text-right text-[#061459] bg-transparent focus:outline-none"
         />
         <span className="font-mono text-xs font-bold text-[#9A5B00] ml-0.5 select-none">%</span>
@@ -1204,7 +1189,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                         />
                       ) : (
                         <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 border-2 border-[#E89611] font-mono text-base font-extrabold tabular-nums text-[#061459] shadow-xs">
-                          {rc.percentage}%
+                          {formatSkorRc(rc.percentage)}%
                         </span>
                       )}
                     </td>

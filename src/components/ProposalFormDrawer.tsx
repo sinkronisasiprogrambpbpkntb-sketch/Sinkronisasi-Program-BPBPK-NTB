@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ImagePlus, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import {
+  createEmptyAdditionalRcSection,
+  createEmptyRcTable,
   deriveReadinessFromRcTable,
   formatRcChecklistSummary,
   formatRpMiliar,
+  formatSkorRc,
   getRcChecklistFlags,
   getReadinessScore,
+  isAdditionalRcSectionPopulated,
   KEMENPU_RC_ROWS,
   parseNumberFlexible,
   resolveProposalTemplateDetails,
@@ -13,6 +17,7 @@ import {
 } from '../data/initialProposals';
 import { PlaceSuggestionItem, useModernPlaceAutocomplete } from '../hooks/useSpatialResolver';
 import {
+  AdditionalRcSection,
   CustomRcDocumentEntry,
   LatLngPoint,
   ProposalTemplateDetails,
@@ -25,6 +30,7 @@ import {
   SumberDana,
   UsulanProgram,
 } from '../types/ciptaKarya';
+import { AdditionalRcSectionCard } from './AdditionalRcSectionCard';
 import { compressUploadedImageFile } from './ProposalPreviewModal';
 
 interface ProposalFormDrawerProps {
@@ -49,30 +55,6 @@ const DEFAULT_READINESS: ReadinessCriteria = {
   dokumenLingkungan: false,
   lembagaPengelola: false,
 };
-
-function createEmptyRcTable(): Record<RcDocKey, RcDocumentEntry> {
-  return {
-    rencanaInduk: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    fsDedRab: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    suratMinatKepalaDaerah: {
-      status: '',
-      ada: false,
-      kurang: false,
-      sesuai: false,
-      keterangan: '',
-    },
-    sertifikatLahan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    dokumenLingkungan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
-    lainnya: {
-      customLabel: 'Lainnya.....(silakan tambahkan)',
-      status: '',
-      ada: false,
-      kurang: false,
-      sesuai: false,
-      keterangan: '',
-    },
-  };
-}
 
 export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   isOpen,
@@ -138,9 +120,11 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
   const [linkDataRc, setLinkDataRc] = useState<string>('');
   const [jumlahPembahasanBpbpk, setJumlahPembahasanBpbpk] = useState<string>('0');
   const [skorRcInput, setSkorRcInput] = useState<string>('80');
+  const [namaKegiatanUtama, setNamaKegiatanUtama] = useState<string>('Kegiatan 1');
   const [readiness, setReadiness] = useState<ReadinessCriteria>(DEFAULT_READINESS);
   const [rcTable, setRcTable] = useState<Record<RcDocKey, RcDocumentEntry>>(createEmptyRcTable);
   const [customRcItems, setCustomRcItems] = useState<CustomRcDocumentEntry[]>([]);
+  const [additionalRcTables, setAdditionalRcTables] = useState<AdditionalRcSection[]>([]);
   const [showNewCustomRcForm, setShowNewCustomRcForm] = useState<boolean>(false);
   const [newCustomRcNama, setNewCustomRcNama] = useState<string>('');
   const [newCustomRcAcuan, setNewCustomRcAcuan] = useState<string>('');
@@ -237,7 +221,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLinkDataRc(tpl.linkDataRc);
       setJumlahPembahasanBpbpk(String(tpl.jumlahPembahasanBpbpk ?? 0));
       setSkorRcInput(
-        String(
+        formatSkorRc(
           getReadinessScore(
             editingProposal.readiness,
             editingProposal.skorRc,
@@ -245,9 +229,15 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
           ).percentage
         )
       );
+      setNamaKegiatanUtama(tpl.namaKegiatanUtama || 'Kegiatan 1');
       setReadiness(editingProposal.readiness);
       setRcTable(tpl.rcDetails);
       setCustomRcItems(tpl.customRcItems);
+      setAdditionalRcTables(
+        tpl.additionalRcTables.length > 0
+          ? tpl.additionalRcTables
+          : [createEmptyAdditionalRcSection(0, editingProposal.sektor)]
+      );
       setShowNewCustomRcForm(false);
       setNewCustomRcNama('');
       setNewCustomRcAcuan('');
@@ -305,9 +295,11 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
       setLinkDataRc('');
       setJumlahPembahasanBpbpk('0');
       setSkorRcInput('80');
+      setNamaKegiatanUtama('Kegiatan 1');
       setReadiness(DEFAULT_READINESS);
       setRcTable(createEmptyRcTable());
       setCustomRcItems([]);
+      setAdditionalRcTables([createEmptyAdditionalRcSection(0, SektorCiptaKarya.AIR_MINUM)]);
       setShowNewCustomRcForm(false);
       setNewCustomRcNama('');
       setNewCustomRcAcuan('');
@@ -446,6 +438,7 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
         0,
         Math.round(parseNumberFlexible(jumlahPembahasanBpbpk) || 0)
       ),
+      namaKegiatanUtama: namaKegiatanUtama.trim(),
       rcDetails: rcTable,
       customRcItems: customRcItems.map((item, idx) => {
         const flags = getRcChecklistFlags(item);
@@ -458,9 +451,10 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
           keterangan: (item.keterangan ?? '').trim().slice(0, 600),
         };
       }),
+      additionalRcTables: additionalRcTables.filter(isAdditionalRcSectionPopulated),
     };
 
-    const derivedReadiness = deriveReadinessFromRcTable(rcTable, readiness);
+    const derivedReadiness = deriveReadinessFromRcTable(rcTable, readiness, customRcItems);
 
     const savedProposal: UsulanProgram = {
       id: editingProposal?.id ?? `usulan-${Date.now()}`,
@@ -533,8 +527,10 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
     outcomeTambahan,
     deskripsiLokasi,
     lokasiGambarUrl,
+    namaKegiatanUtama,
     rcTable,
     customRcItems,
+    additionalRcTables,
     readiness,
     editingProposal,
     kodeUsulan,
@@ -1399,12 +1395,36 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                       setSkorRcInput(e.target.value);
                       markFieldEdited();
                     }}
-                    placeholder="0 - 100"
+                    onBlur={() => {
+                      const parsed = tryParseNumberFlexible(skorRcInput);
+                      if (parsed !== null) {
+                        const clamped = Math.min(100, Math.max(0, Number(parsed.toFixed(1))));
+                        setSkorRcInput(formatSkorRc(clamped));
+                      }
+                    }}
+                    placeholder="0 - 100 (contoh: 85,5)"
                     className="w-full text-xs font-mono font-semibold tabular-nums text-slate-900 bg-transparent focus:outline-none"
                   />
                   <span className="text-xs font-mono text-slate-500 ml-1.5 select-none">%</span>
                 </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2 py-0.5 rounded bg-[#061459] text-white text-[11px] font-bold uppercase shrink-0">
+                Kegiatan 1
+              </span>
+              <input
+                type="text"
+                value={namaKegiatanUtama}
+                onChange={(e) => {
+                  setNamaKegiatanUtama(e.target.value);
+                  markFieldEdited();
+                }}
+                placeholder="Nama Kegiatan 1..."
+                aria-label="Nama Kegiatan 1"
+                className="flex-1 min-w-[200px] px-2.5 py-1 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+              />
             </div>
 
             <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -1745,6 +1765,49 @@ export const ProposalFormDrawer: React.FC<ProposalFormDrawerProps> = ({
                 placeholder="Catatan tindak lanjut Konreg atau sinkronisasi lintas sektor..."
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700"
               />
+            </div>
+
+            {/* Isian Detail Status RC Kegiatan 2 & Tambahan Lainnya */}
+            <div className="pt-3 border-t border-dashed border-slate-300 space-y-4">
+              {additionalRcTables.map((sec, idx) => (
+                <AdditionalRcSectionCard
+                  key={sec.id}
+                  section={sec}
+                  kegiatanNumber={idx + 2}
+                  sektor={sektor}
+                  canEdit={true}
+                  onChange={(nextSec) => {
+                    setAdditionalRcTables((prev) =>
+                      prev.map((item, i) => (i === idx ? nextSec : item))
+                    );
+                    markFieldEdited();
+                  }}
+                  onDelete={() => {
+                    setAdditionalRcTables((prev) => {
+                      const next = prev.filter((_, i) => i !== idx);
+                      return next.length > 0 ? next : [createEmptyAdditionalRcSection(0, sektor)];
+                    });
+                    markFieldEdited();
+                  }}
+                />
+              ))}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdditionalRcTables((prev) => [
+                      ...prev,
+                      createEmptyAdditionalRcSection(prev.length, sektor),
+                    ]);
+                    markFieldEdited();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#061459] hover:bg-[#0A1D6E] rounded-lg cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#E89611]" />
+                  <span>Tambah Kegiatan {additionalRcTables.length + 2}</span>
+                </button>
+              </div>
             </div>
           </section>
         </div>

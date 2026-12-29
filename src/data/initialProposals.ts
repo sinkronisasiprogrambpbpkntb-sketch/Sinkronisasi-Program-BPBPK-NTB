@@ -1,4 +1,5 @@
 import {
+  AdditionalRcSection,
   CustomRcDocumentEntry,
   DiscussionFollowUpStatus,
   DiscussionForumType,
@@ -1381,16 +1382,78 @@ export function parseNumberFlexible(val: string | number | undefined | null): nu
   return tryParseNumberFlexible(val) ?? 0;
 }
 
+export function formatSkorRc(val: number): string {
+  const safeVal = Number.isFinite(val) ? val : 0;
+  const clamped = Math.min(100, Math.max(0, Number(safeVal.toFixed(1))));
+  return clamped.toLocaleString('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  });
+}
+
+export function createEmptyRcTable(): Record<RcDocKey, RcDocumentEntry> {
+  return {
+    rencanaInduk: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
+    fsDedRab: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
+    suratMinatKepalaDaerah: {
+      status: '',
+      ada: false,
+      kurang: false,
+      sesuai: false,
+      keterangan: '',
+    },
+    sertifikatLahan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
+    dokumenLingkungan: { status: '', ada: false, kurang: false, sesuai: false, keterangan: '' },
+    lainnya: {
+      customLabel: 'Lainnya.....(silakan tambahkan)',
+      status: '',
+      ada: false,
+      kurang: false,
+      sesuai: false,
+      keterangan: '',
+    },
+  };
+}
+
+export function createEmptyAdditionalRcSection(
+  index = 0,
+  sektor?: SektorCiptaKarya
+): AdditionalRcSection {
+  return {
+    id: `kegiatan-rc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    namaKegiatan: `Kegiatan ${index + 2}`,
+    statusManual: '',
+    jumlahPembahasanBpbpk: 0,
+    linkDataRc: '',
+    rcDetails: createEmptyRcTable(),
+    customRcItems: [],
+    readiness: {
+      dokumenPerencanaan: false,
+      dedRab: false,
+      kesiapanLahan: false,
+      dokumenLingkungan: false,
+      lembagaPengelola: false,
+      ...(sektor === SektorCiptaKarya.AIR_MINUM ? { ipsda: false } : {}),
+    },
+    catatanTeknis: '',
+  };
+}
+
 export function getTotalPaguUsulan(pagu: UsulanProgram['pagu']): number {
   return Number((pagu.y2027 + pagu.y2028 + pagu.y2029 + pagu.y2030).toFixed(2));
 }
 
 export function resolveProposalTemplateDetails(proposal: UsulanProgram): Required<
-  Omit<ProposalTemplateDetails, 'lokasiGambarUrl' | 'rcDetails' | 'customRcItems'>
+  Omit<
+    ProposalTemplateDetails,
+    'lokasiGambarUrl' | 'rcDetails' | 'customRcItems' | 'additionalRcTables' | 'namaKegiatanUtama'
+  >
 > & {
   lokasiGambarUrl?: string;
+  namaKegiatanUtama: string;
   rcDetails: Record<RcDocKey, RcDocumentEntry>;
   customRcItems: CustomRcDocumentEntry[];
+  additionalRcTables: AdditionalRcSection[];
 } {
   const d = proposal.templateDetails ?? {};
   const totalPagu = getTotalPaguUsulan(proposal.pagu);
@@ -1632,6 +1695,7 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
           })
           .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
       : [],
+    namaKegiatanUtama: d.namaKegiatanUtama?.trim() ?? '',
     rcDetails,
     customRcItems: Array.isArray(d.customRcItems)
       ? d.customRcItems
@@ -1652,6 +1716,93 @@ export function resolveProposalTemplateDetails(proposal: UsulanProgram): Require
               ...flags,
               status: item.status?.trim() || formatRcChecklistSummary(flags),
               keterangan: typeof item.keterangan === 'string' ? item.keterangan : '',
+            };
+          })
+      : [],
+    additionalRcTables: Array.isArray(d.additionalRcTables)
+      ? d.additionalRcTables
+          .filter((sec): sec is AdditionalRcSection => Boolean(sec && typeof sec === 'object'))
+          .map((sec, secIdx) => {
+            const empty = createEmptyRcTable();
+            const rawSecRc = sec.rcDetails ?? {};
+            const normalizedSecRc: Record<RcDocKey, RcDocumentEntry> = {
+              rencanaInduk: normalizeEntry(rawSecRc.rencanaInduk, sec.readiness?.dokumenPerencanaan),
+              fsDedRab: normalizeEntry(rawSecRc.fsDedRab, sec.readiness?.dedRab),
+              suratMinatKepalaDaerah: normalizeEntry(
+                rawSecRc.suratMinatKepalaDaerah,
+                sec.readiness?.lembagaPengelola
+              ),
+              sertifikatLahan: normalizeEntry(
+                rawSecRc.sertifikatLahan,
+                sec.readiness?.kesiapanLahan
+              ),
+              dokumenLingkungan: normalizeEntry(
+                rawSecRc.dokumenLingkungan,
+                sec.readiness?.dokumenLingkungan
+              ),
+              lainnya: normalizeEntry(
+                rawSecRc.lainnya,
+                undefined,
+                empty.lainnya.customLabel
+              ),
+            };
+            const normalizedCustom = Array.isArray(sec.customRcItems)
+              ? sec.customRcItems
+                  .filter(
+                    (item): item is CustomRcDocumentEntry =>
+                      Boolean(
+                        item && typeof item === 'object' && typeof item.namaDokumen === 'string'
+                      )
+                  )
+                  .map((item, idx) => {
+                    const flags = getRcChecklistFlags(item);
+                    return {
+                      id:
+                        typeof item.id === 'string' && item.id.trim()
+                          ? item.id.trim()
+                          : `add-custom-rc-${secIdx + 1}-${idx + 1}`,
+                      namaDokumen: item.namaDokumen.trim() || `Dokumen Tambahan ${idx + 1}`,
+                      acuanStandar:
+                        typeof item.acuanStandar === 'string' ? item.acuanStandar.trim() : '',
+                      ...flags,
+                      status: item.status?.trim() || formatRcChecklistSummary(flags),
+                      keterangan: typeof item.keterangan === 'string' ? item.keterangan : '',
+                    };
+                  })
+              : [];
+            const baseReadiness: ReadinessCriteria = {
+              dokumenPerencanaan: Boolean(sec.readiness?.dokumenPerencanaan),
+              dedRab: Boolean(sec.readiness?.dedRab),
+              kesiapanLahan: Boolean(sec.readiness?.kesiapanLahan),
+              dokumenLingkungan: Boolean(sec.readiness?.dokumenLingkungan),
+              lembagaPengelola: Boolean(sec.readiness?.lembagaPengelola),
+              ...(proposal.sektor === SektorCiptaKarya.AIR_MINUM || sec.readiness?.ipsda !== undefined
+                ? { ipsda: Boolean(sec.readiness?.ipsda) }
+                : {}),
+            };
+            return {
+              id:
+                typeof sec.id === 'string' && sec.id.trim()
+                  ? sec.id.trim()
+                  : `kegiatan-rc-${secIdx + 2}`,
+              namaKegiatan:
+                typeof sec.namaKegiatan === 'string' && sec.namaKegiatan.trim()
+                  ? sec.namaKegiatan.trim()
+                  : `Kegiatan ${secIdx + 2}`,
+              statusManual: typeof sec.statusManual === 'string' ? sec.statusManual.trim() : '',
+              jumlahPembahasanBpbpk:
+                typeof sec.jumlahPembahasanBpbpk === 'number' &&
+                Number.isFinite(sec.jumlahPembahasanBpbpk)
+                  ? Math.max(0, Math.round(sec.jumlahPembahasanBpbpk))
+                  : 0,
+              linkDataRc: typeof sec.linkDataRc === 'string' ? sec.linkDataRc.trim() : '',
+              ...(typeof sec.skorRc === 'number' && Number.isFinite(sec.skorRc)
+                ? { skorRc: Math.min(100, Math.max(0, Number(sec.skorRc.toFixed(1)))) }
+                : {}),
+              rcDetails: normalizedSecRc,
+              customRcItems: normalizedCustom,
+              readiness: deriveReadinessFromRcTable(normalizedSecRc, baseReadiness, normalizedCustom),
+              catatanTeknis: typeof sec.catatanTeknis === 'string' ? sec.catatanTeknis : '',
             };
           })
       : [],
@@ -1712,9 +1863,28 @@ export function formatRcChecklistSummary(flags: {
   return parts.join(', ');
 }
 
+export function isAdditionalRcSectionPopulated(section: AdditionalRcSection): boolean {
+  const hasMeta =
+    Boolean(section.statusManual?.trim()) ||
+    Boolean(section.linkDataRc?.trim()) ||
+    Boolean(section.catatanTeknis?.trim()) ||
+    (typeof section.jumlahPembahasanBpbpk === 'number' && section.jumlahPembahasanBpbpk > 0) ||
+    typeof section.skorRc === 'number';
+  const hasCustom = (section.customRcItems ?? []).length > 0;
+  const rcEntries = Object.values(section.rcDetails ?? {});
+  const hasRcData = rcEntries.some((entry) => {
+    if (!entry) return false;
+    const f = getRcChecklistFlags(entry);
+    return f.ada || f.kurang || f.sesuai || Boolean(entry.keterangan?.trim());
+  });
+  const defaultTitle = /^kegiatan\s+\d+$/i.test((section.namaKegiatan ?? '').trim());
+  return hasMeta || hasCustom || hasRcData || (!defaultTitle && Boolean(section.namaKegiatan?.trim()));
+}
+
 export function deriveReadinessFromRcTable(
   rcDetails: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>,
-  fallback: ReadinessCriteria
+  fallback: ReadinessCriteria,
+  customRcItems?: CustomRcDocumentEntry[]
 ): ReadinessCriteria {
   const isEntryReady = (entry?: RcDocumentEntry) => {
     if (!entry) return false;
@@ -1723,6 +1893,24 @@ export function deriveReadinessFromRcTable(
     if (flags.ada && !flags.kurang) return true;
     return false;
   };
+
+  const ipsdaMatcher = /ipsda|air\s+baku/i;
+  const ipsdaCustomItem = (customRcItems ?? []).find((item) => ipsdaMatcher.test(item.namaDokumen));
+  const ipsdaFromLainnya =
+    rcDetails.lainnya && ipsdaMatcher.test(rcDetails.lainnya.customLabel ?? '')
+      ? rcDetails.lainnya
+      : undefined;
+  const ipsdaReady = ipsdaCustomItem
+    ? isEntryReady({
+        status: ipsdaCustomItem.status,
+        ada: ipsdaCustomItem.ada,
+        kurang: ipsdaCustomItem.kurang,
+        sesuai: ipsdaCustomItem.sesuai,
+        keterangan: ipsdaCustomItem.keterangan,
+      })
+    : ipsdaFromLainnya
+      ? isEntryReady(ipsdaFromLainnya)
+      : fallback.ipsda;
 
   return {
     dokumenPerencanaan: rcDetails.rencanaInduk
@@ -1744,8 +1932,89 @@ export function deriveReadinessFromRcTable(
     lembagaPengelola: rcDetails.suratMinatKepalaDaerah
       ? isEntryReady(rcDetails.suratMinatKepalaDaerah)
       : fallback.lembagaPengelola,
-    ...(fallback.ipsda !== undefined ? { ipsda: Boolean(fallback.ipsda) } : {}),
+    ...(fallback.ipsda !== undefined || ipsdaCustomItem || ipsdaFromLainnya
+      ? { ipsda: Boolean(ipsdaReady) }
+      : {}),
   };
+}
+
+export function syncRcEntryFromReadinessToggle(
+  rcDetails: Record<RcDocKey, RcDocumentEntry>,
+  customRcItems: CustomRcDocumentEntry[],
+  key: keyof ReadinessCriteria,
+  nextReady: boolean
+): {
+  nextRcDetails: Record<RcDocKey, RcDocumentEntry>;
+  nextCustomRcItems: CustomRcDocumentEntry[];
+} {
+  const nextFlags = nextReady
+    ? { ada: true, kurang: false, sesuai: true }
+    : { ada: false, kurang: true, sesuai: false };
+  const nextStatus = formatRcChecklistSummary(nextFlags);
+
+  const keyToDocMap: Partial<Record<keyof ReadinessCriteria, RcDocKey>> = {
+    dokumenPerencanaan: 'rencanaInduk',
+    dedRab: 'fsDedRab',
+    kesiapanLahan: 'sertifikatLahan',
+    dokumenLingkungan: 'dokumenLingkungan',
+    lembagaPengelola: 'suratMinatKepalaDaerah',
+  };
+
+  const docKey = keyToDocMap[key];
+  if (docKey) {
+    const current = rcDetails[docKey] ?? { status: '', keterangan: '' };
+    return {
+      nextRcDetails: {
+        ...rcDetails,
+        [docKey]: {
+          ...current,
+          ...nextFlags,
+          status: nextStatus,
+        },
+      },
+      nextCustomRcItems: customRcItems,
+    };
+  }
+
+  if (key === 'ipsda') {
+    const ipsdaMatcher = /ipsda|air\s+baku/i;
+    const customIdx = customRcItems.findIndex((item) => ipsdaMatcher.test(item.namaDokumen));
+    if (customIdx >= 0) {
+      return {
+        nextRcDetails: rcDetails,
+        nextCustomRcItems: customRcItems.map((item, idx) =>
+          idx === customIdx ? { ...item, ...nextFlags, status: nextStatus } : item
+        ),
+      };
+    }
+    if (rcDetails.lainnya && ipsdaMatcher.test(rcDetails.lainnya.customLabel ?? '')) {
+      return {
+        nextRcDetails: {
+          ...rcDetails,
+          lainnya: {
+            ...rcDetails.lainnya,
+            ...nextFlags,
+            status: nextStatus,
+          },
+        },
+        nextCustomRcItems: customRcItems,
+      };
+    }
+    const newIpsdaItem: CustomRcDocumentEntry = {
+      id: `rc-ipsda-${Date.now()}`,
+      namaDokumen: 'Izin Pemanfaatan Air Baku (IPSDA)',
+      acuanStandar: 'Izin Pengambilan & Pemanfaatan Air Baku (khusus Air Minum)',
+      ...nextFlags,
+      status: nextStatus,
+      keterangan: '',
+    };
+    return {
+      nextRcDetails: rcDetails,
+      nextCustomRcItems: [...customRcItems, newIpsdaItem],
+    };
+  }
+
+  return { nextRcDetails: rcDetails, nextCustomRcItems: customRcItems };
 }
 
 export function getPaguForYearFilter(

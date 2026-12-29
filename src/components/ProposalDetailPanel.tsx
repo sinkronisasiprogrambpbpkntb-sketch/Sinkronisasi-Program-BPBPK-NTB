@@ -15,6 +15,7 @@ import {
   formatActiveYears,
   formatRcChecklistSummary,
   formatRpMiliar,
+  formatSkorRc,
   getRcChecklistFlags,
   getReadinessScore,
   getTotalPaguUsulan,
@@ -105,7 +106,7 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
   const currentRcPercentage = proposal
     ? getReadinessScore(proposal.readiness, proposal.skorRc, proposal.sektor).percentage
     : 0;
-  const [rcDraft, setRcDraft] = useState<string>(String(currentRcPercentage));
+  const [rcDraft, setRcDraft] = useState<string>(() => formatSkorRc(currentRcPercentage));
   const [rcDirty, setRcDirty] = useState<boolean>(false);
   const [showAddCustomRc, setShowAddCustomRc] = useState<boolean>(false);
   const [newRcNama, setNewRcNama] = useState<string>('');
@@ -117,7 +118,7 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
   const [newRcError, setNewRcError] = useState<string | null>(null);
 
   useEffect(() => {
-    setRcDraft(String(currentRcPercentage));
+    setRcDraft(formatSkorRc(currentRcPercentage));
     setRcDirty(false);
   }, [proposal?.id, currentRcPercentage]);
 
@@ -196,11 +197,11 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
     setRcDirty(false);
     const num = tryParseNumberFlexible(rcDraft);
     if (num === null) {
-      setRcDraft(String(rcScore.percentage));
+      setRcDraft(formatSkorRc(rcScore.percentage));
       return;
     }
     const clamped = Math.min(100, Math.max(0, Number(num.toFixed(1))));
-    setRcDraft(String(clamped));
+    setRcDraft(formatSkorRc(clamped));
     if (clamped !== rcScore.percentage || proposal.skorRc === undefined) {
       onUpdateSkorRc(proposal.id, clamped);
     }
@@ -461,7 +462,7 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
             Verifikasi Readiness Criteria (RC)
           </h4>
           <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
-            Skor RC: {rcScore.percentage}% · {rcScore.completed}/{rcScore.total} Dok
+            Skor RC: {formatSkorRc(rcScore.percentage)}% · {rcScore.completed}/{rcScore.total} Dok
           </span>
         </div>
 
@@ -484,13 +485,13 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
                     setRcDraft(e.target.value);
                     setRcDirty(true);
                   }}
-                  onBlur={handleSaveManualRc}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      (e.currentTarget as HTMLInputElement).blur();
+                      handleSaveManualRc();
                     }
                   }}
+                  placeholder="0,0"
                   className="w-full text-xs font-mono font-semibold tabular-nums text-right text-slate-900 bg-transparent focus:outline-none"
                 />
                 <span className="text-[11px] font-mono text-slate-500 ml-1">%</span>
@@ -798,12 +799,12 @@ export const ProposalDetailPanel: React.FC<ProposalDetailPanelProps> = ({
             <button
               type="button"
               onClick={() => {
-                const parsed = Number(rcDraft);
+                const parsed = tryParseNumberFlexible(rcDraft);
                 const nextRc =
-                  rcDraft.trim() !== '' && !Number.isNaN(parsed)
+                  parsed !== null
                     ? Math.min(100, Math.max(0, Number(parsed.toFixed(1))))
                     : rcScore.percentage;
-                setRcDraft(String(nextRc));
+                setRcDraft(formatSkorRc(nextRc));
                 setRcDirty(false);
                 onSaveProposal({
                   ...proposal,

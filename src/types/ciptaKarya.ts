@@ -91,6 +91,19 @@ export interface CustomRcDocumentEntry {
   keterangan: string;
 }
 
+export interface AdditionalRcSection {
+  id: string;
+  namaKegiatan: string;
+  statusManual?: string;
+  jumlahPembahasanBpbpk?: number;
+  linkDataRc?: string;
+  skorRc?: number;
+  rcDetails: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;
+  customRcItems?: CustomRcDocumentEntry[];
+  readiness?: ReadinessCriteria;
+  catatanTeknis?: string;
+}
+
 export interface ProposalTemplateDetails {
   provinsi?: string;
   latarBelakang?: string;
@@ -112,8 +125,10 @@ export interface ProposalTemplateDetails {
   linkDataRc?: string;
   jumlahPembahasanBpbpk?: number;
   riwayatPembahasan?: ProposalDiscussionEntry[];
+  namaKegiatanUtama?: string;
   rcDetails?: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;
   customRcItems?: CustomRcDocumentEntry[];
+  additionalRcTables?: AdditionalRcSection[];
 }
 
 export interface PaguTahunan {

@@ -1,10 +1,14 @@
 import { jsPDF } from 'jspdf';
 import {
+  deriveReadinessFromRcTable,
   formatActiveYears,
+  formatSkorRc,
   getRcChecklistFlags,
+  getReadinessScore,
   KEMENPU_RC_ROWS,
 } from '../data/initialProposals';
 import {
+  AdditionalRcSection,
   CustomRcDocumentEntry,
   LatLngPoint,
   ProposalTemplateDetails,
@@ -702,7 +706,7 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
     r3W2,
     row3H,
     'Status Readiness Criteria (RC)',
-    `Skor RC: ${rcPercentage}%`
+    `Skor RC: ${formatSkorRc(rcPercentage)}%`
   );
 
   const tblX = r3X2 + 3.5;
@@ -937,7 +941,7 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       doc.text(
         truncateLine(
           doc,
-          `${proposal.kodeUsulan} | ${proposal.kabupatenKota} | Skor RC: ${rcPercentage}% | Total ${totalDocsCount} Dokumen RC`,
+          `${proposal.kodeUsulan} | ${proposal.kabupatenKota} | Skor RC: ${formatSkorRc(rcPercentage)}% | Total ${totalDocsCount} Dokumen RC`,
           dTitleMaxW
         ),
         marginX + 8.5,
@@ -1040,14 +1044,18 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       doc.setFontSize(8.0);
       doc.setTextColor(...WHITE);
       doc.text(
-        'Rincian Lengkap Status Readiness Criteria (RC)',
+        truncateLine(
+          doc,
+          `Kegiatan 1: ${details.namaKegiatanUtama?.trim() || 'Rincian Lengkap Status Readiness Criteria (RC)'}`,
+          contentWidth - 55
+        ),
         dTblX + 6.2,
         startY + 4.6
       );
       doc.setFontSize(7.4);
       doc.setTextColor(...PU_GOLD_LIGHT);
       doc.text(
-        `${totalDocsCount} Dokumen | Skor RC: ${rcPercentage}%`,
+        `${totalDocsCount} Dokumen | Skor RC: ${formatSkorRc(rcPercentage)}%`,
         dTblX + contentWidth - 3,
         startY + 4.6,
         { align: 'right' }
@@ -1310,6 +1318,230 @@ function buildProposalProfilePdfDoc(input: ProposalProfilePdfInput): {
       .slice(0, 7) as string[];
     wrappedNotes.forEach((line, lIdx) => {
       doc.text(line, rightCardX + 3.5, cursorY + 11.6 + lIdx * 3.3);
+    });
+
+    // Kegiatan 2 & Tambahan Lainnya (jika ada yang disimpan)
+    const additionalSections: AdditionalRcSection[] = details.additionalRcTables ?? [];
+    additionalSections.forEach((sec, secIdx) => {
+      const kegNum = secIdx + 2;
+      const secCustom = sec.customRcItems ?? [];
+      const secTotalDocs = KEMENPU_RC_ROWS.length + secCustom.length;
+      const baseR: ReadinessCriteria = {
+        dokumenPerencanaan: Boolean(sec.readiness?.dokumenPerencanaan),
+        dedRab: Boolean(sec.readiness?.dedRab),
+        kesiapanLahan: Boolean(sec.readiness?.kesiapanLahan),
+        dokumenLingkungan: Boolean(sec.readiness?.dokumenLingkungan),
+        lembagaPengelola: Boolean(sec.readiness?.lembagaPengelola),
+        ...(proposal.sektor === SektorCiptaKarya.AIR_MINUM || sec.readiness?.ipsda !== undefined
+          ? { ipsda: Boolean(sec.readiness?.ipsda) }
+          : {}),
+      };
+      const secReadiness = deriveReadinessFromRcTable(sec.rcDetails ?? {}, baseR, secCustom);
+      const secScore = getReadinessScore(secReadiness, sec.skorRc, proposal.sektor).percentage;
+
+      drawDetailPageHeader(true);
+      let sCursorY = 22.2;
+
+      // Table Banner for Kegiatan 2+
+      doc.setFillColor(...PU_NAVY);
+      doc.setDrawColor(...PU_BORDER);
+      doc.rect(dTblX, sCursorY, contentWidth, 7.2, 'FD');
+      doc.setFillColor(...PU_GOLD);
+      doc.rect(dTblX, sCursorY + 6.7, contentWidth, 0.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.0);
+      doc.setTextColor(...WHITE);
+      doc.text(
+        truncateLine(doc, `Kegiatan ${kegNum}: ${sec.namaKegiatan || `Kegiatan ${kegNum}`}`, contentWidth - 55),
+        dTblX + 4.5,
+        sCursorY + 4.6
+      );
+      doc.setFontSize(7.4);
+      doc.setTextColor(...PU_GOLD_LIGHT);
+      doc.text(
+        `${secTotalDocs} Dokumen | Skor RC: ${formatSkorRc(secScore)}%`,
+        dTblX + contentWidth - 3,
+        sCursorY + 4.6,
+        { align: 'right' }
+      );
+      sCursorY += 7.2;
+
+      const secChH = 7.2;
+      doc.setFillColor(...PU_TINT);
+      doc.setDrawColor(...PU_BORDER);
+      doc.setLineWidth(0.2);
+      doc.rect(dTblX, sCursorY, contentWidth, secChH, 'FD');
+      const secDividers = [
+        colNoW,
+        colNoW + colNamaW,
+        colNoW + colNamaW + colAcuanW,
+        colNoW + colNamaW + colAcuanW + colAdaW,
+        colNoW + colNamaW + colAcuanW + colAdaW + colKurangW,
+        colNoW + colNamaW + colAcuanW + colAdaW + colKurangW + colSesuaiW,
+        colNoW + colNamaW + colAcuanW + colAdaW + colKurangW + colSesuaiW + colStatW,
+      ];
+      secDividers.forEach((dx) => doc.line(dTblX + dx, sCursorY, dTblX + dx, sCursorY + secChH));
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.9);
+      doc.setTextColor(...PU_NAVY);
+      doc.text('No', dTblX + colNoW / 2, sCursorY + 4.7, { align: 'center' });
+      doc.text('Dokumen Readiness Criteria', dTblX + colNoW + 2.5, sCursorY + 4.7);
+      doc.text('Acuan / Standar Kelengkapan', dTblX + colNoW + colNamaW + 2.5, sCursorY + 4.7);
+      doc.text('Ada', dTblX + secDividers[2] + colAdaW / 2, sCursorY + 4.7, { align: 'center' });
+      doc.text('Kurang', dTblX + secDividers[3] + colKurangW / 2, sCursorY + 4.7, { align: 'center' });
+      doc.text('Sesuai', dTblX + secDividers[4] + colSesuaiW / 2, sCursorY + 4.7, { align: 'center' });
+      doc.text('Status Detail', dTblX + secDividers[5] + colStatW / 2, sCursorY + 4.7, { align: 'center' });
+      doc.text('Keterangan & Catatan Verifikasi', dTblX + secDividers[6] + 2.5, sCursorY + 4.7);
+      sCursorY += secChH;
+
+      const secRows = [
+        ...KEMENPU_RC_ROWS.map((r, i) => {
+          const entry = sec.rcDetails?.[r.key] ?? { status: '', keterangan: '' };
+          return {
+            no: i + 1,
+            label: r.key === 'lainnya' && entry.customLabel?.trim() ? entry.customLabel : r.defaultLabel,
+            acuan: r.placeholderNote,
+            flags: getRcChecklistFlags(entry),
+            keterangan: entry.keterangan || '-',
+          };
+        }),
+        ...secCustom.map((item, i) => ({
+          no: KEMENPU_RC_ROWS.length + i + 1,
+          label: item.namaDokumen,
+          acuan: item.acuanStandar || 'Dokumen pendukung tambahan sesuai kebutuhan verifikasi.',
+          flags: getRcChecklistFlags(item),
+          keterangan: item.keterangan || '-',
+        })),
+      ];
+
+      secRows.forEach((row) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        const nameLines = doc.splitTextToSize(sanitizePdfText(row.label), colNamaW - 4.5) as string[];
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.4);
+        const acuanLines = doc.splitTextToSize(sanitizePdfText(row.acuan), colAcuanW - 4.5) as string[];
+        const ketLines = doc.splitTextToSize(sanitizePdfText(row.keterangan), colKetDetailW - 4.5) as string[];
+        const rH = Math.max(9.0, Math.max(nameLines.length * 3.1, acuanLines.length * 3.0, ketLines.length * 3.0) + 3.4);
+
+        if (sCursorY + rH > tableMaxY) {
+          drawDetailPageHeader(true);
+          sCursorY = 22.2;
+        }
+        doc.setFillColor(...WHITE);
+        doc.setDrawColor(...PU_BORDER);
+        doc.rect(dTblX, sCursorY, contentWidth, rH, 'FD');
+        secDividers.forEach((dx) => doc.line(dTblX + dx, sCursorY, dTblX + dx, sCursorY + rH));
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(7.0);
+        doc.setTextColor(...SLATE_500);
+        doc.text(String(row.no), dTblX + colNoW / 2, sCursorY + 4.3, { align: 'center' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.7);
+        doc.setTextColor(...PU_NAVY);
+        nameLines.forEach((l, li) => doc.text(l, dTblX + colNoW + 2.2, sCursorY + 4.1 + li * 3.1));
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.3);
+        doc.setTextColor(...SLATE_700);
+        acuanLines.forEach((l, li) => doc.text(l, dTblX + secDividers[1] + 2.2, sCursorY + 4.1 + li * 3.0));
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.0);
+        if (row.flags.ada) {
+          doc.setTextColor(...EMERALD_700);
+          doc.text('V', dTblX + secDividers[2] + colAdaW / 2, sCursorY + 5.0, { align: 'center' });
+        }
+        if (row.flags.kurang) {
+          doc.setTextColor(...AMBER_700);
+          doc.text('V', dTblX + secDividers[3] + colKurangW / 2, sCursorY + 5.0, { align: 'center' });
+        }
+        if (row.flags.sesuai) {
+          doc.setTextColor(...BLUE_700);
+          doc.text('V', dTblX + secDividers[4] + colSesuaiW / 2, sCursorY + 5.0, { align: 'center' });
+        }
+
+        const st = getRcDetailStatusPdfStyle(row.flags);
+        const pW = colStatW - 3.6;
+        doc.setFillColor(...st.fill);
+        doc.setDrawColor(...st.border);
+        doc.roundedRect(dTblX + secDividers[5] + 1.8, sCursorY + 1.8, pW, 4.8, 0.9, 0.9, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.7);
+        doc.setTextColor(...st.text);
+        doc.text(truncateLine(doc, st.label, pW - 1.5), dTblX + secDividers[5] + colStatW / 2, sCursorY + 4.9, {
+          align: 'center',
+        });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.3);
+        doc.setTextColor(...SLATE_700);
+        ketLines.forEach((l, li) => doc.text(l, dTblX + secDividers[6] + 2.2, sCursorY + 4.1 + li * 3.0));
+        sCursorY += rH;
+      });
+
+      if (sCursorY + bottomGapY + bottomCardsH > tableMaxY) {
+        drawDetailPageHeader(true);
+        sCursorY = 22.2;
+      } else {
+        sCursorY += bottomGapY;
+      }
+
+      drawCardFrame(
+        doc,
+        marginX,
+        sCursorY,
+        leftCardW,
+        bottomCardsH,
+        `${visibleCoreReadiness.length} Indikator Inti RC - Kegiatan ${kegNum}`
+      );
+      visibleCoreReadiness.forEach((item, idx) => {
+        const colIdx = idx % indCols;
+        const rowIdx = Math.floor(idx / indCols);
+        const ix = marginX + 3.5 + colIdx * (indBoxW + indCardGap);
+        const iy = sCursorY + 9.8 + rowIdx * (indBoxH + 1.2);
+        const isOk = Boolean(secReadiness[item.key]);
+        doc.setFillColor(248, 250, 254);
+        doc.setDrawColor(...PU_BORDER);
+        doc.roundedRect(ix, iy, indBoxW, indBoxH, 1.2, 1.2, 'FD');
+        doc.setFillColor(...(isOk ? EMERALD_700 : SLATE_200));
+        doc.roundedRect(ix + 2, iy + 2.0, 3.4, 3.4, 0.7, 0.7, 'F');
+        if (isOk) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.2);
+          doc.setTextColor(...WHITE);
+          doc.text('V', ix + 3.7, iy + 4.6, { align: 'center' });
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.setTextColor(...SLATE_900);
+        doc.text(truncateLine(doc, item.label, indBoxW - 9), ix + 7.0, iy + 3.7);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.6);
+        doc.setTextColor(...SLATE_500);
+        doc.text(truncateLine(doc, item.desc, indBoxW - 9), ix + 7.0, iy + 6.6);
+      });
+
+      drawCardFrame(
+        doc,
+        rightCardX,
+        sCursorY,
+        rightCardW,
+        bottomCardsH,
+        `Catatan Teknis - Kegiatan ${kegNum}`
+      );
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.9);
+      doc.setTextColor(...SLATE_700);
+      const sNote =
+        sec.catatanTeknis?.trim() || `Belum ada catatan teknis tambahan untuk Kegiatan ${kegNum}.`;
+      (doc.splitTextToSize(sanitizePdfText(sNote), rightCardW - 7).slice(0, 7) as string[]).forEach(
+        (line, lIdx) => doc.text(line, rightCardX + 3.5, sCursorY + 11.6 + lIdx * 3.3)
+      );
+
+      cursorY = sCursorY;
     });
 
     // Pengesahan di bagian bawah Detail Status RC (di bawah 5 Indikator Inti RC)
