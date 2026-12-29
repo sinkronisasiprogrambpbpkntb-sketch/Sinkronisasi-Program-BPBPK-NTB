@@ -89,8 +89,8 @@ const CORE_READINESS_PREVIEW_META: Array<{
   },
   {
     key: 'lembagaPengelola',
-    label: 'Lembaga Pengelola',
-    desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
+    label: 'Kesiapan Lembaga Pengelola',
+    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
   },
   {
     key: 'ipsda',
@@ -1092,6 +1092,140 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
                       </table>
                     </div>
                   </div>
+
+                  {/* Detail Status RC Tambahan (Kegiatan 2+) */}
+                  {(details.additionalRcTables ?? []).map((sec, secIdx) => {
+                    const secCustom = sec.customRcItems ?? [];
+                    const totalSecDocs = KEMENPU_RC_ROWS.length + secCustom.length;
+                    return (
+                      <div
+                        key={`sheet-add-rc-${sec.id}`}
+                        className="border border-[#C7D3E8] rounded-xl overflow-hidden bg-white"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#061459] text-white border-b-2 border-[#E89611]">
+                          <h4 className="text-xs font-bold text-white">
+                            Detail Status RC — Kegiatan {secIdx + 2}:{' '}
+                            {sec.namaKegiatan || `Usulan Kegiatan ${secIdx + 2}`}
+                          </h4>
+                          <span className="text-[11px] font-mono font-bold text-[#FDE68A]">
+                            {totalSecDocs} Dokumen
+                            {sec.skorRc !== undefined ? ` | Skor RC: ${sec.skorRc}%` : ''}
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full border-collapse text-[11px]">
+                            <thead>
+                              <tr className="bg-[#EEF2FA] border-b border-[#C7D3E8] text-[#061459]">
+                                <th className="py-2 px-2 text-center font-bold border-r border-[#C7D3E8] w-9">
+                                  No
+                                </th>
+                                <th className="py-2 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[22%]">
+                                  Dokumen Readiness Criteria
+                                </th>
+                                <th className="py-2 px-2.5 text-left font-bold border-r border-[#C7D3E8] w-[20%]">
+                                  Acuan / Standar Kelengkapan
+                                </th>
+                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-10">
+                                  Ada
+                                </th>
+                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">
+                                  Kurang
+                                </th>
+                                <th className="py-2 px-1.5 text-center font-bold border-r border-[#C7D3E8] w-12">
+                                  Sesuai
+                                </th>
+                                <th className="py-2 px-2 text-center font-bold border-r border-[#C7D3E8] w-[14%]">
+                                  Status Detail
+                                </th>
+                                <th className="py-2 px-2.5 text-left font-bold">
+                                  Keterangan &amp; Catatan Verifikasi Lengkap
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#C7D3E8] text-slate-700">
+                              {KEMENPU_RC_ROWS.map((row, idx) => {
+                                const entry = sec.rcDetails[row.key] ?? {
+                                  status: '',
+                                  keterangan: '',
+                                };
+                                const flags = getRcChecklistFlags(entry);
+                                const statusMeta = getRcDetailStatusMeta(flags);
+                                return (
+                                  <tr key={`sheet-add-${sec.id}-${row.key}`}>
+                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center font-mono font-semibold text-slate-500 align-top">
+                                      {idx + 1}
+                                    </td>
+                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459] align-top">
+                                      {entry.customLabel || row.defaultLabel}
+                                    </td>
+                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600 align-top">
+                                      {row.placeholderNote}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700 align-top">
+                                      {flags.ada ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700 align-top">
+                                      {flags.kurang ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700 align-top">
+                                      {flags.sesuai ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center align-top">
+                                      <span
+                                        className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}
+                                      >
+                                        {statusMeta.label}
+                                      </span>
+                                    </td>
+                                    <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
+                                      {entry.keterangan || 'Belum ada keterangan tambahan.'}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                              {secCustom.map((item, customIdx) => {
+                                const flags = getRcChecklistFlags(item);
+                                const statusMeta = getRcDetailStatusMeta(flags);
+                                return (
+                                  <tr key={`sheet-add-custom-${sec.id}-${item.id}`}>
+                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center font-mono font-semibold text-[#061459] align-top">
+                                      {KEMENPU_RC_ROWS.length + customIdx + 1}
+                                    </td>
+                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] font-semibold text-[#061459] align-top">
+                                      {item.namaDokumen}
+                                    </td>
+                                    <td className="py-2 px-2.5 border-r border-[#C7D3E8] text-[10px] text-slate-600 align-top">
+                                      {item.acuanStandar ||
+                                        'Dokumen pendukung tambahan sesuai kebutuhan verifikasi.'}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-emerald-700 align-top">
+                                      {flags.ada ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-amber-700 align-top">
+                                      {flags.kurang ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-1.5 border-r border-[#C7D3E8] text-center font-bold text-blue-700 align-top">
+                                      {flags.sesuai ? '✓' : '—'}
+                                    </td>
+                                    <td className="py-2 px-2 border-r border-[#C7D3E8] text-center align-top">
+                                      <span
+                                        className={`inline-block px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusMeta.badgeClass}`}
+                                      >
+                                        {statusMeta.label}
+                                      </span>
+                                    </td>
+                                    <td className="py-2 px-2.5 align-top whitespace-pre-wrap">
+                                      {item.keterangan || 'Belum ada keterangan tambahan.'}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })}
 
                   {/* 5 Indikator Inti & Catatan Teknis Balai */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">

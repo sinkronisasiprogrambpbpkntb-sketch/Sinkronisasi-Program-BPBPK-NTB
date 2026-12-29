@@ -44,6 +44,7 @@ import {
   loadPuWordmarkDataUrl,
   PU_WORDMARK_SRC,
 } from '../utils/puLogoAsset';
+import { AdditionalRcSectionCard } from './AdditionalRcSectionCard';
 import { ProposalPdfPreviewOverlay } from './ProposalPdfPreviewOverlay';
 import { JabatanSelectField } from './JabatanSelectField';
 import {
@@ -53,6 +54,7 @@ import {
 } from '../utils/shareProposalLink';
 import {
   buildSpatialGeoJsonLayers,
+  createEmptyRcTable,
   deriveReadinessFromRcTable,
   formatActiveYears,
   formatRcChecklistSummary,
@@ -64,6 +66,7 @@ import {
   tryParseNumberFlexible,
 } from '../data/initialProposals';
 import {
+  AdditionalRcSection,
   CustomRcDocumentEntry,
   LatLngPoint,
   ProposalTemplateDetails,
@@ -353,8 +356,8 @@ const CORE_READINESS_META: Array<{
   },
   {
     key: 'lembagaPengelola',
-    label: 'Lembaga Pengelola',
-    desc: 'Surat Minat & Komitmen Pemda / UPTD / BUMD',
+    label: 'Kesiapan Lembaga Pengelola',
+    desc: 'Surat Minat, Komitmen Pemda / UPTD / BUMD',
   },
   {
     key: 'ipsda',
@@ -466,6 +469,9 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
   const [customRcDraft, setCustomRcDraft] = useState<CustomRcDocumentEntry[]>(() =>
     proposal ? resolveProposalTemplateDetails(proposal).customRcItems : []
   );
+  const [additionalRcDraft, setAdditionalRcDraft] = useState<AdditionalRcSection[]>(() =>
+    proposal ? resolveProposalTemplateDetails(proposal).additionalRcTables ?? [] : []
+  );
   const [statusManualDraft, setStatusManualDraft] = useState<string>('');
   const [pembahasanDraft, setPembahasanDraft] = useState<string>('0');
   const [linkDataRcDraft, setLinkDataRcDraft] = useState<string>('');
@@ -513,6 +519,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     if (!proposal) {
       setShowDetailedRc(false);
       setCustomRcDraft([]);
+      setAdditionalRcDraft([]);
       setStatusManualDraft('');
       setPembahasanDraft('0');
       setLinkDataRcDraft('');
@@ -526,6 +533,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     );
     setRcTableDraft(resolved.rcDetails);
     setCustomRcDraft(resolved.customRcItems);
+    setAdditionalRcDraft(resolved.additionalRcTables ?? []);
     setStatusManualDraft(resolved.statusManual);
     setPembahasanDraft(String(resolved.jumlahPembahasanBpbpk ?? 0));
     setLinkDataRcDraft(resolved.linkDataRc);
@@ -625,6 +633,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       lokasiGambarUrl: imageDraftUrl,
       rcDetails: rcTableDraft,
       customRcItems: customRcDraft,
+      additionalRcTables: additionalRcDraft,
     };
 
     return {
@@ -649,6 +658,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     resolvedPlaces,
     rcTableDraft,
     customRcDraft,
+    additionalRcDraft,
     statusManualDraft,
     pembahasanDraft,
     linkDataRcDraft,
@@ -786,6 +796,7 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
       jumlahPembahasanBpbpk: nextPembahasan,
       rcDetails: mergedRcDetails,
       customRcItems: mergedCustomRcItems,
+      additionalRcTables: overrideDetails?.additionalRcTables ?? additionalRcDraft,
       ...overrideDetails,
     };
 
@@ -816,6 +827,46 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
     });
     onSaveProposal(updated);
     triggerRcSaveNotice('Keterangan kebutuhan anggaran berhasil disimpan.');
+  };
+
+  const handleAddAdditionalRcSection = () => {
+    if (!allowManageCurrent) return;
+    const nextNumber = additionalRcDraft.length + 2;
+    const newSection: AdditionalRcSection = {
+      id: `rc-kegiatan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      namaKegiatan: `Usulan Kegiatan ${nextNumber}`,
+      rcDetails: createEmptyRcTable(),
+      customRcItems: [],
+    };
+    const nextList = [...additionalRcDraft, newSection];
+    setAdditionalRcDraft(nextList);
+    if (onSaveProposal) {
+      const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
+      onSaveProposal(updated);
+    }
+    triggerRcSaveNotice(
+      `Detail Status RC untuk "Usulan Kegiatan ${nextNumber}" berhasil ditambahkan.`
+    );
+  };
+
+  const handleUpdateAdditionalRcSection = (updatedSection: AdditionalRcSection) => {
+    setAdditionalRcDraft((prev) =>
+      prev.map((sec) => (sec.id === updatedSection.id ? updatedSection : sec))
+    );
+  };
+
+  const handleDeleteAdditionalRcSection = (sectionId: string) => {
+    if (!allowManageCurrent) return;
+    const target = additionalRcDraft.find((s) => s.id === sectionId);
+    const nextList = additionalRcDraft.filter((sec) => sec.id !== sectionId);
+    setAdditionalRcDraft(nextList);
+    if (onSaveProposal) {
+      const updated = buildUpdatedProposalFromPreview({ additionalRcTables: nextList });
+      onSaveProposal(updated);
+    }
+    triggerRcSaveNotice(
+      `Detail Status RC "${target?.namaKegiatan || 'Kegiatan tambahan'}" telah dihapus.`
+    );
   };
 
   const handleRcCellChange = (
@@ -1121,6 +1172,77 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
         </div>
       </div>
     </div>
+    ${
+      additionalRcDraft.length > 0
+        ? additionalRcDraft
+            .map((sec, idx) => {
+              const safeTitle = String(sec.namaKegiatan || `Usulan Kegiatan ${idx + 2}`)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+              const secRows = [
+                ...KEMENPU_RC_ROWS.map((row) => {
+                  const ent = sec.rcDetails[row.key] ?? { status: '', keterangan: '' };
+                  const f = getRcChecklistFlags(ent);
+                  const lbl = String(ent.customLabel || row.defaultLabel)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  const ket = String(ent.keterangan || '-')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  return `<tr>
+                    <td style="border-right:1px solid #C7D3E8;">${lbl}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#0f766e;font-weight:700;">${f.ada ? '&#10003;' : ''}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#b45309;font-weight:700;">${f.kurang ? '&#10003;' : ''}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#1d4ed8;font-weight:700;">${f.sesuai ? '&#10003;' : ''}</td>
+                    <td>${ket}</td>
+                  </tr>`;
+                }),
+                ...(sec.customRcItems ?? []).map((item) => {
+                  const f = getRcChecklistFlags(item);
+                  const lbl = String(item.namaDokumen)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  const ket = String(item.keterangan || '-')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                  return `<tr>
+                    <td style="border-right:1px solid #C7D3E8;">${lbl}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#0f766e;font-weight:700;">${f.ada ? '&#10003;' : ''}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#b45309;font-weight:700;">${f.kurang ? '&#10003;' : ''}</td>
+                    <td style="text-align:center;border-right:1px solid #C7D3E8;color:#1d4ed8;font-weight:700;">${f.sesuai ? '&#10003;' : ''}</td>
+                    <td>${ket}</td>
+                  </tr>`;
+                }),
+              ].join('');
+              return `<div class="card" style="margin-top:14px;">
+                <div class="card-title">Detail Status RC — Kegiatan ${idx + 2}: ${safeTitle}${sec.skorRc !== undefined ? ` (Skor: ${sec.skorRc}%)` : ''}</div>
+                <div class="card-body">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th rowspan="2" style="border-right:1px solid #C7D3E8;vertical-align:middle;">Dokumen</th>
+                        <th colspan="3" style="border-right:1px solid #C7D3E8;border-bottom:1px solid #C7D3E8;">Status</th>
+                        <th rowspan="2" style="vertical-align:middle;">Keterangan</th>
+                      </tr>
+                      <tr>
+                        <th style="border-right:1px solid #C7D3E8;font-size:11px;width:54px;">Ada</th>
+                        <th style="border-right:1px solid #C7D3E8;font-size:11px;width:58px;">Kurang</th>
+                        <th style="border-right:1px solid #C7D3E8;font-size:11px;width:58px;">Sesuai</th>
+                      </tr>
+                    </thead>
+                    <tbody>${secRows}</tbody>
+                  </table>
+                </div>
+              </div>`;
+            })
+            .join('')
+        : ''
+    }
     </div>
     <div class="batik-strip-bottom"></div>
   </div>
@@ -2686,6 +2808,46 @@ export const ProposalPreviewModal: React.FC<ProposalPreviewModalProps> = ({
                           </button>
                         </div>
                       </form>
+                    )}
+                  </div>
+                )}
+
+                {/* Detail Status RC Tambahan (Jika 1 Paket Usulan Terdapat 2+ Usulan Kegiatan) */}
+                {(additionalRcDraft.length > 0 || allowManageCurrent) && (
+                  <div className="space-y-4 pt-1">
+                    {additionalRcDraft.map((sec, idx) => (
+                      <AdditionalRcSectionCard
+                        key={sec.id}
+                        section={sec}
+                        sectionNumber={idx + 2}
+                        canEdit={allowManageCurrent}
+                        onChange={handleUpdateAdditionalRcSection}
+                        onDelete={handleDeleteAdditionalRcSection}
+                      />
+                    ))}
+
+                    {allowManageCurrent && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[#EEF2FA] border border-dashed border-[#0A1D6E]/40 print:hidden">
+                        <div className="text-xs text-slate-700">
+                          <span className="font-bold text-[#061459]">
+                            Ada lebih dari 1 usulan kegiatan dalam paket ini?
+                          </span>{' '}
+                          <span className="text-slate-600">
+                            Tambahkan tabel Detail Status Readiness Criteria (RC) terpisah untuk
+                            masing-masing kegiatan.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAddAdditionalRcSection}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#051044] bg-[#E89611] hover:bg-[#d8890e] rounded-lg shadow-xs transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>
+                            Tambah Detail Status RC (Kegiatan {additionalRcDraft.length + 2})
+                          </span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}

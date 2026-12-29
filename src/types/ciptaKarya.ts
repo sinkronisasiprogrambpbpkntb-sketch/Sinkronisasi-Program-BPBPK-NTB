@@ -91,6 +91,14 @@ export interface CustomRcDocumentEntry {
   keterangan: string;
 }
 
+export interface AdditionalRcSection {
+  id: string;
+  namaKegiatan: string;
+  skorRc?: number;
+  rcDetails: Record<RcDocKey, RcDocumentEntry>;
+  customRcItems?: CustomRcDocumentEntry[];
+}
+
 export interface ProposalTemplateDetails {
   provinsi?: string;
   latarBelakang?: string;
@@ -114,6 +122,7 @@ export interface ProposalTemplateDetails {
   riwayatPembahasan?: ProposalDiscussionEntry[];
   rcDetails?: Partial<Record<LegacyRcDocKey, RcDocumentEntry>>;
   customRcItems?: CustomRcDocumentEntry[];
+  additionalRcTables?: AdditionalRcSection[];
 }
 
 export interface PaguTahunan {
