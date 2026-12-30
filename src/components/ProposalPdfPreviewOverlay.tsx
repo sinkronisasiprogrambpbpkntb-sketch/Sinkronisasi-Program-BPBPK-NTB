@@ -44,6 +44,7 @@ import {
   loadPuWordmarkDataUrl,
   PU_WORDMARK_SRC,
 } from '../utils/puLogoAsset';
+import { getSignatoryAlignClass } from './JabatanSelectField';
 import {
   buildProposalProfileShareUrl,
   copyTextToClipboard,
@@ -280,7 +281,11 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
               <div className="h-4" />
               <div className="font-bold">Mengesahkan,</div>
               {party?.jabatan?.trim() && (
-                <div className="text-[11px] text-slate-600 mt-0.5 max-w-[200px]">
+                <div
+                  className={`text-[11px] text-slate-600 mt-0.5 w-full max-w-[210px] whitespace-pre-line leading-snug ${getSignatoryAlignClass(
+                    party.jabatanAlign
+                  )}`}
+                >
                   {party.jabatan.trim()}
                 </div>
               )}
@@ -300,7 +305,11 @@ export const ProposalPdfPreviewOverlay: React.FC<ProposalPdfPreviewOverlayProps>
             </div>
             <div className="font-bold">Menyetujui,</div>
             {signatories?.menyetujui.jabatan.trim() && (
-              <div className="text-[11px] text-slate-600 mt-0.5 max-w-[200px]">
+              <div
+                className={`text-[11px] text-slate-600 mt-0.5 w-full max-w-[210px] whitespace-pre-line leading-snug ${getSignatoryAlignClass(
+                  signatories.menyetujui.jabatanAlign
+                )}`}
+              >
                 {signatories.menyetujui.jabatan.trim()}
               </div>
             )}

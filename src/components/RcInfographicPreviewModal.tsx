@@ -25,6 +25,7 @@ import {
   RcPdfLayoutMode,
   RcPdfPreviewPayload,
 } from '../utils/exportRcInfographicPdf';
+import { getSignatoryAlignClass } from './JabatanSelectField';
 import {
   loadPuBatikAssets,
   loadPuLogoDataUrl,
@@ -804,11 +805,15 @@ export const RcInfographicPreviewModal: React.FC<RcInfographicPreviewModalProps>
                       key={key}
                       className="flex flex-col items-center justify-between min-h-[108px]"
                     >
-                      <div>
+                      <div className="w-full flex flex-col items-center">
                         <div className="h-4" />
                         <div className="font-bold">Mengesahkan,</div>
                         {party?.jabatan?.trim() && (
-                          <div className="text-[11px] text-slate-600 mt-0.5 max-w-[200px]">
+                          <div
+                            className={`text-[11px] text-slate-600 mt-0.5 leading-snug whitespace-pre-line w-full max-w-[200px] ${getSignatoryAlignClass(
+                              party.jabatanAlign
+                            )}`}
+                          >
                             {party.jabatan.trim()}
                           </div>
                         )}
@@ -822,13 +827,17 @@ export const RcInfographicPreviewModal: React.FC<RcInfographicPreviewModalProps>
                   ))}
 
                   <div className="flex flex-col items-center justify-between min-h-[108px]">
-                    <div>
+                    <div className="w-full flex flex-col items-center">
                       <div className="text-[11px] text-slate-600 h-4">
                         {sig?.tempatTanggal.trim()}
                       </div>
                       <div className="font-bold">Menyetujui,</div>
                       {sig?.menyetujui.jabatan.trim() && (
-                        <div className="text-[11px] text-slate-600 mt-0.5 max-w-[200px]">
+                        <div
+                          className={`text-[11px] text-slate-600 mt-0.5 leading-snug whitespace-pre-line w-full max-w-[200px] ${getSignatoryAlignClass(
+                            sig.menyetujui.jabatanAlign
+                          )}`}
+                        >
                           {sig.menyetujui.jabatan.trim()}
                         </div>
                       )}

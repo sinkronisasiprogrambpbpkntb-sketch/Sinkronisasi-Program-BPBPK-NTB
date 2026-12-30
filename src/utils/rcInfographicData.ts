@@ -108,6 +108,8 @@ export function loadInitialRcSignatories(): PdfSignatoriesConfig {
     const raw = window.localStorage.getItem(PDF_SIGNATORIES_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PdfSignatoriesConfig>;
+    const normalizeAlign = (rawAlign: unknown): 'left' | 'center' | 'right' =>
+      rawAlign === 'left' || rawAlign === 'right' ? rawAlign : 'center';
     return {
       tempatTanggal:
         typeof parsed.tempatTanggal === 'string'
@@ -116,18 +118,22 @@ export function loadInitialRcSignatories(): PdfSignatoriesConfig {
       mengesahkan: {
         jabatan: parsed.mengesahkan?.jabatan ?? '',
         nama: parsed.mengesahkan?.nama ?? '',
+        jabatanAlign: normalizeAlign(parsed.mengesahkan?.jabatanAlign),
       },
       mengesahkan2: {
         jabatan: parsed.mengesahkan2?.jabatan ?? '',
         nama: parsed.mengesahkan2?.nama ?? '',
+        jabatanAlign: normalizeAlign(parsed.mengesahkan2?.jabatanAlign),
       },
       mengesahkan3: {
         jabatan: parsed.mengesahkan3?.jabatan ?? '',
         nama: parsed.mengesahkan3?.nama ?? '',
+        jabatanAlign: normalizeAlign(parsed.mengesahkan3?.jabatanAlign),
       },
       menyetujui: {
         jabatan: parsed.menyetujui?.jabatan ?? '',
         nama: parsed.menyetujui?.nama ?? '',
+        jabatanAlign: normalizeAlign(parsed.menyetujui?.jabatanAlign),
       },
     };
   } catch {

@@ -46,9 +46,12 @@ export interface PdfRegionalAverage {
   totalPagu: number;
 }
 
+export type SignatoryTextAlign = 'left' | 'center' | 'right';
+
 export interface PdfSignatoryParty {
   jabatan: string;
   nama: string;
+  jabatanAlign?: SignatoryTextAlign;
 }
 
 export interface PdfSignatoriesConfig {
@@ -182,6 +185,79 @@ function sanitizePdfText(raw: string): string {
     .replace(/•/g, '-')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ')
     .trim();
+}
+
+function sanitizeMultilinePdfText(raw: string): string {
+  return String(raw ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((line) => sanitizePdfText(line))
+    .join('\n')
+    .replace(/^\n+|\n+$/g, '');
+}
+
+function drawAlignedMultilineJabatan(
+  doc: jsPDF,
+  rawJabatan: string,
+  align: SignatoryTextAlign | undefined,
+  centerX: number,
+  startY: number,
+  maxW: number,
+  maxBottomY: number,
+  baseFontSize: number,
+  baseLineStep: number
+): void {
+  const clean = sanitizeMultilinePdfText(rawJabatan);
+  if (!clean) return;
+
+  const paragraphs = clean.split('\n');
+  const buildWrapped = (fontSize: number) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(fontSize);
+    const out: string[] = [];
+    paragraphs.forEach((p) => {
+      if (p.trim() === '') {
+        out.push('');
+      } else {
+        const wrapped = doc.splitTextToSize(p, maxW) as string[];
+        wrapped.forEach((w) => out.push(w));
+      }
+    });
+    return out;
+  };
+
+  let fontSize = baseFontSize;
+  let lineStep = baseLineStep;
+  let lines = buildWrapped(fontSize);
+  const availH = Math.max(4, maxBottomY - startY);
+
+  if (lines.length * lineStep > availH) {
+    fontSize = Math.max(5.5, baseFontSize - 0.7);
+    lineStep = Math.max(2.35, baseLineStep - 0.55);
+    lines = buildWrapped(fontSize);
+  }
+
+  const maxLines = Math.max(1, Math.floor(availH / lineStep) + 1);
+  const finalLines = lines.slice(0, maxLines);
+
+  const effectiveAlign: SignatoryTextAlign =
+    align === 'left' || align === 'right' ? align : 'center';
+  const anchorX =
+    effectiveAlign === 'left'
+      ? centerX - maxW / 2
+      : effectiveAlign === 'right'
+        ? centerX + maxW / 2
+        : centerX;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSize);
+  doc.setTextColor(...COLOR_SLATE_700);
+  finalLines.forEach((line, lIdx) => {
+    if (line !== '') {
+      doc.text(line, anchorX, startY + lIdx * lineStep, { align: effectiveAlign });
+    }
+  });
 }
 
 function getTierColors(pct: number): {
@@ -810,19 +886,20 @@ function buildRcInfographicSingleSheetPdfDoc(
     doc.setTextColor(...COLOR_SLATE_900);
     doc.text(headingLabel, centerX, sigY + 7.6, { align: 'center' });
 
-    const cleanJabatan = sanitizePdfText(party.jabatan);
-    if (cleanJabatan) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.5);
-      doc.setTextColor(...COLOR_SLATE_700);
-      const jabLines = doc.splitTextToSize(cleanJabatan, sigColMaxW).slice(0, 2) as string[];
-      jabLines.forEach((line, lIdx) => {
-        doc.text(line, centerX, sigY + 10.9 + lIdx * 3.0, { align: 'center' });
-      });
-    }
+    const nameY = sigY + 24.4;
+    drawAlignedMultilineJabatan(
+      doc,
+      party.jabatan,
+      party.jabatanAlign,
+      centerX,
+      sigY + 10.9,
+      sigColMaxW,
+      nameY - 3.6,
+      6.5,
+      2.9
+    );
 
     const cleanNama = sanitizePdfText(party.nama);
-    const nameY = sigY + 24.4;
     if (cleanNama) {
       const displayNama = truncateTextToWidth(doc, cleanNama, sigColMaxW);
       doc.setFont('helvetica', 'bold');
@@ -1499,19 +1576,20 @@ function buildRcInfographicPdfDoc(
     doc.setTextColor(...COLOR_SLATE_900);
     doc.text(headingLabel, centerX, cursorY + 10.8, { align: 'center' });
 
-    const cleanJabatan = sanitizePdfText(party.jabatan);
-    if (cleanJabatan) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.2);
-      doc.setTextColor(...COLOR_SLATE_700);
-      const jabLines = doc.splitTextToSize(cleanJabatan, sigColMaxW).slice(0, 2) as string[];
-      jabLines.forEach((line, lIdx) => {
-        doc.text(line, centerX, cursorY + 15 + lIdx * 3.4, { align: 'center' });
-      });
-    }
+    const nameY = cursorY + 35.5;
+    drawAlignedMultilineJabatan(
+      doc,
+      party.jabatan,
+      party.jabatanAlign,
+      centerX,
+      cursorY + 15,
+      sigColMaxW,
+      nameY - 4.2,
+      7.2,
+      3.3
+    );
 
     const cleanNama = sanitizePdfText(party.nama);
-    const nameY = cursorY + 35.5;
     if (cleanNama) {
       const displayNama = truncateTextToWidth(doc, cleanNama, sigColMaxW);
       doc.setFont('helvetica', 'bold');

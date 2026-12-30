@@ -48,7 +48,11 @@ import {
   getShareHostInfo,
 } from '../utils/shareProposalLink';
 import { RcInfographicPreviewModal } from './RcInfographicPreviewModal';
-import { JabatanSelectField } from './JabatanSelectField';
+import {
+  getSignatoryAlignClass,
+  JabatanSelectField,
+  JabatanTextareaField,
+} from './JabatanSelectField';
 import {
   StatusChecklistFilter,
 } from './StatusChecklistFilter';
@@ -1075,6 +1079,16 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                       variant="slate"
                       ariaLabel="Jabatan Mengesahkan 1"
                       value={signatories.mengesahkan.jabatan}
+                      align={signatories.mengesahkan.jabatanAlign ?? 'center'}
+                      onAlignChange={(nextAlign) =>
+                        setSignatories((prev) => ({
+                          ...prev,
+                          mengesahkan: {
+                            ...prev.mengesahkan,
+                            jabatanAlign: nextAlign,
+                          },
+                        }))
+                      }
                       onChange={(val) =>
                         setSignatories((prev) => ({
                           ...prev,
@@ -1122,10 +1136,22 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                       variant="slate"
                       ariaLabel="Jabatan Mengesahkan 2"
                       value={signatories.mengesahkan2?.jabatan ?? ''}
+                      align={signatories.mengesahkan2?.jabatanAlign ?? 'center'}
+                      onAlignChange={(nextAlign) =>
+                        setSignatories((prev) => ({
+                          ...prev,
+                          mengesahkan2: {
+                            jabatan: prev.mengesahkan2?.jabatan ?? '',
+                            nama: prev.mengesahkan2?.nama ?? '',
+                            jabatanAlign: nextAlign,
+                          },
+                        }))
+                      }
                       onChange={(val) =>
                         setSignatories((prev) => ({
                           ...prev,
                           mengesahkan2: {
+                            ...(prev.mengesahkan2 ?? { nama: '' }),
                             jabatan: val,
                             nama: prev.mengesahkan2?.nama ?? '',
                           },
@@ -1145,6 +1171,7 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                         setSignatories((prev) => ({
                           ...prev,
                           mengesahkan2: {
+                            ...(prev.mengesahkan2 ?? { jabatan: '' }),
                             jabatan: prev.mengesahkan2?.jabatan ?? '',
                             nama: e.target.value,
                           },
@@ -1170,10 +1197,22 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                         variant="slate"
                         ariaLabel="Jabatan Mengesahkan 3"
                         value={signatories.mengesahkan3?.jabatan ?? ''}
+                        align={signatories.mengesahkan3?.jabatanAlign ?? 'center'}
+                        onAlignChange={(nextAlign) =>
+                          setSignatories((prev) => ({
+                            ...prev,
+                            mengesahkan3: {
+                              jabatan: prev.mengesahkan3?.jabatan ?? '',
+                              nama: prev.mengesahkan3?.nama ?? '',
+                              jabatanAlign: nextAlign,
+                            },
+                          }))
+                        }
                         onChange={(val) =>
                           setSignatories((prev) => ({
                             ...prev,
                             mengesahkan3: {
+                              ...(prev.mengesahkan3 ?? { nama: '' }),
                               jabatan: val,
                               nama: prev.mengesahkan3?.nama ?? '',
                             },
@@ -1193,6 +1232,7 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                           setSignatories((prev) => ({
                             ...prev,
                             mengesahkan3: {
+                              ...(prev.mengesahkan3 ?? { jabatan: '' }),
                               jabatan: prev.mengesahkan3?.jabatan ?? '',
                               nama: e.target.value,
                             },
@@ -1214,20 +1254,30 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                     <label className="block text-[11px] font-medium text-slate-600 mb-1">
                       Jabatan
                     </label>
-                    <input
-                      type="text"
+                    <JabatanTextareaField
+                      variant="slate"
+                      ariaLabel="Jabatan Menyetujui"
                       value={signatories.menyetujui.jabatan}
-                      onChange={(e) =>
+                      align={signatories.menyetujui.jabatanAlign ?? 'center'}
+                      onAlignChange={(nextAlign) =>
                         setSignatories((prev) => ({
                           ...prev,
                           menyetujui: {
                             ...prev.menyetujui,
-                            jabatan: e.target.value,
+                            jabatanAlign: nextAlign,
+                          },
+                        }))
+                      }
+                      onChange={(val) =>
+                        setSignatories((prev) => ({
+                          ...prev,
+                          menyetujui: {
+                            ...prev.menyetujui,
+                            jabatan: val,
                           },
                         }))
                       }
                       placeholder="Contoh: Ketua Tim Sinkronisasi Program"
-                      className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -1279,7 +1329,11 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                     <div className="h-4" />
                     <div className="font-bold">Mengesahkan,</div>
                     {party.jabatan.trim() && (
-                      <div className="text-[11px] text-slate-700 mt-0.5 max-w-[190px]">
+                      <div
+                        className={`text-[11px] text-slate-700 mt-0.5 w-full max-w-[200px] whitespace-pre-line leading-snug ${getSignatoryAlignClass(
+                          party.jabatanAlign
+                        )}`}
+                      >
                         {party.jabatan.trim()}
                       </div>
                     )}
@@ -1299,7 +1353,11 @@ export const RcInfographicView: React.FC<RcInfographicViewProps> = ({
                   </div>
                   <div className="font-bold">Menyetujui,</div>
                   {signatories.menyetujui.jabatan.trim() && (
-                    <div className="text-[11px] text-slate-700 mt-0.5 max-w-[190px]">
+                    <div
+                      className={`text-[11px] text-slate-700 mt-0.5 w-full max-w-[200px] whitespace-pre-line leading-snug ${getSignatoryAlignClass(
+                        signatories.menyetujui.jabatanAlign
+                      )}`}
+                    >
                       {signatories.menyetujui.jabatan.trim()}
                     </div>
                   )}

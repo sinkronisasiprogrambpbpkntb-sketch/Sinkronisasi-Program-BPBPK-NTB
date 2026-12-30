@@ -19,7 +19,11 @@ import {
   SektorCiptaKarya,
   UsulanProgram,
 } from '../types/ciptaKarya';
-import { PdfSignatoriesConfig, PdfSignatoryParty } from './exportRcInfographicPdf';
+import {
+  PdfSignatoriesConfig,
+  PdfSignatoryParty,
+  SignatoryTextAlign,
+} from './exportRcInfographicPdf';
 import {
   getCachedPuBatikAssets,
   getCachedPuWordmarkDataUrl,
@@ -83,6 +87,16 @@ function sanitizePdfText(value: string): string {
     .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function sanitizeMultilinePdfText(value: string): string {
+  return String(value ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((line) => sanitizePdfText(line))
+    .join('\n')
+    .replace(/^\n+|\n+$/g, '');
 }
 
 function formatNumberMiliar(val: number): string {
@@ -337,14 +351,53 @@ function drawSignatureBlock(
     doc.setTextColor(...SLATE_900);
     doc.text(headingLabel, centerX, sigY + 8.0, { align: 'center' });
 
-    const cleanJabatan = sanitizePdfText(party.jabatan);
+    const cleanJabatan = sanitizeMultilinePdfText(party.jabatan);
     if (cleanJabatan) {
+      const paragraphs = cleanJabatan.split('\n');
+      const wrapParagraphs = (fontSize: number) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(fontSize);
+        const out: string[] = [];
+        paragraphs.forEach((p) => {
+          if (p.trim() === '') {
+            out.push('');
+          } else {
+            const wrapped = doc.splitTextToSize(p, sigColMaxW) as string[];
+            wrapped.forEach((w) => out.push(w));
+          }
+        });
+        return out;
+      };
+
+      const startY = sigY + 11.6;
+      const availH = Math.max(4, nameY - 3.8 - startY);
+      let fontSize = 6.8;
+      let lineStep = 3.0;
+      let jabLines = wrapParagraphs(fontSize);
+      if (jabLines.length * lineStep > availH) {
+        fontSize = 6.0;
+        lineStep = 2.45;
+        jabLines = wrapParagraphs(fontSize);
+      }
+      const maxLines = Math.max(1, Math.floor(availH / lineStep) + 1);
+      const effectiveAlign: SignatoryTextAlign =
+        party.jabatanAlign === 'left' || party.jabatanAlign === 'right'
+          ? party.jabatanAlign
+          : 'center';
+      const anchorX =
+        effectiveAlign === 'left'
+          ? centerX - sigColMaxW / 2
+          : effectiveAlign === 'right'
+            ? centerX + sigColMaxW / 2
+            : centerX;
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.8);
+      doc.setFontSize(fontSize);
       doc.setTextColor(...SLATE_700);
-      const jabLines = doc.splitTextToSize(cleanJabatan, sigColMaxW).slice(0, 2) as string[];
-      jabLines.forEach((line, lIdx) => {
-        doc.text(line, centerX, sigY + 11.6 + lIdx * 3.1, { align: 'center' });
+      jabLines.slice(0, maxLines).forEach((line, lIdx) => {
+        if (line !== '') {
+          doc.text(line, anchorX, startY + lIdx * lineStep, { align: effectiveAlign });
+        }
       });
     }
 
